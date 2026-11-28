@@ -115,7 +115,10 @@ middle (top to bottom: IN, the chain, OUT) and the selected slot's window with i
   to add one.
 - **Bypass** (or **B**) turns the whole chain off so you can compare with the dry guitar.
 
-### Learn: practice, games and tabs
+### Practice, Games and Tabs
+
+The sections sit in one row at the top: **Play · Practice · Tabs · Games**. Practice and Games open on the exercise or
+game you had last.
 
 - **Practice** has three exercises: **Notes** (find the note on the given string, 20 per round), **Scales**
   (pentatonics, blues, major, minor and a chromatic exercise, with tab and a timer) and **Chords** (14 open chords and

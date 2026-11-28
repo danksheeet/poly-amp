@@ -16,6 +16,10 @@ internal sealed class MainForm : Form
     private (string driver, int inCh, int outCh, int rate)? last;
     private bool closing;
     private CoreWebView2Environment? webEnv;
+
+    /// <summary>Самопроверка со снимком (--screenshot): окна за пределами экрана, без фокуса и без значка на панели
+    /// задач — проверка идёт, не мешая тому, кто сейчас за компьютером.</summary>
+    internal static bool Hidden { get; private set; }
     private readonly string? t3kTestPath;
     private readonly bool t3kAuthTest; // самопроверка входа для тонов пресета вместо каталога
     private readonly string? ssTestPath; // самопроверка окна Songsterr: сохранение скачанного файла в библиотеку
@@ -46,8 +50,28 @@ internal sealed class MainForm : Form
                 ClientSize = new Size(cw, ch);
         }
 
+        if (shotPath != null)
+        {
+            Hidden = true;
+            StartPosition = FormStartPosition.Manual;
+            Location = new Point(-20000, -20000);
+            ShowInTaskbar = false;
+        }
+
         engine.Message += Post;
         engine.ResetRequested += () => SafeInvoke(Reopen);
+    }
+
+    protected override bool ShowWithoutActivation => Hidden;
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            CreateParams cp = base.CreateParams;
+            if (Hidden) cp.ExStyle |= 0x08000000 | 0x80; // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW: не забирает фокус, нет в Alt+Tab
+            return cp;
+        }
     }
 
     [DllImport("dwmapi.dll")]
@@ -69,7 +93,11 @@ internal sealed class MainForm : Form
         {
             string data = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lad", "WebView2");
-            webEnv = await CoreWebView2Environment.CreateAsync(null, data);
+            // за пределами экрана Chromium считает окно закрытым и почти останавливает отрисовку и таймеры — в самопроверке это выключаем
+            CoreWebView2EnvironmentOptions? opts = Hidden
+                ? new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling")
+                : null;
+            webEnv = await CoreWebView2Environment.CreateAsync(null, data, opts);
             await web.EnsureCoreWebView2Async(webEnv);
             var core = web.CoreWebView2;
             core.SetVirtualHostNameToFolderMapping(
@@ -83,6 +111,12 @@ internal sealed class MainForm : Form
             if (t3kTestPath != null) core.NavigationCompleted += async (_, _) => await T3kSelfTest();
             if (ssTestPath != null) core.NavigationCompleted += (_, _) => BeginInvoke(SongsterrSelfTest);
             core.Navigate($"https://{Host}/index.html");
+        }
+        catch (Exception ex) when (Hidden)
+        {
+            // в самопроверке никаких окон на экране: причина — в файл результата
+            try { File.WriteAllText(shotPath + ".txt", "ERROR: " + ex); } catch { }
+            Close();
         }
         catch (Exception ex)
         {
@@ -322,6 +356,7 @@ internal sealed class MainForm : Form
 
     private string? PickFile(string filter, string title)
     {
+        if (Hidden) return null; // в самопроверке диалогов на экране нет
         using var dlg = new OpenFileDialog { Filter = filter, Title = title, CheckFileExists = true };
         return dlg.ShowDialog(this) == DialogResult.OK ? dlg.FileName : null;
     }
@@ -380,6 +415,7 @@ internal sealed class MainForm : Form
 
     private void PickTabsFolder()
     {
+        if (Hidden) return;
         using var dlg = new FolderBrowserDialog
         {
             Description = "Folder with Guitar Pro tabs",
@@ -519,6 +555,7 @@ internal sealed class MainForm : Form
             : query.Trim().Length > 0 ? "https://www.songsterr.com/?pattern=" + Uri.EscapeDataString(query.Trim())
             : "https://www.songsterr.com/";
         string? saved;
+        if (Hidden) return; // окно Songsterr в самопроверке со снимком не открываем
         songsterrOpen = true;
         try
         {
@@ -666,7 +703,7 @@ internal sealed class MainForm : Form
         if (pluginWindows.TryGetValue(id, out PluginWindow? open))
         {
             if (open.WindowState == FormWindowState.Minimized) open.WindowState = FormWindowState.Normal;
-            open.Activate();
+            if (!Hidden) open.Activate();
             return;
         }
         if (engine.GetBlock(id) is not Vst3Block b || b.Handle == IntPtr.Zero) return;
@@ -683,7 +720,8 @@ internal sealed class MainForm : Form
         pluginWindows[id] = win;
         Rectangle area = Screen.FromControl(this).WorkingArea;
         win.StartPosition = FormStartPosition.Manual;
-        win.Location = new Point(
+        win.NoActivate = Hidden;
+        win.Location = Hidden ? new Point(-20000, -19000) : new Point(
             Math.Clamp(Left + (Width - win.Width) / 2, area.Left, Math.Max(area.Left, area.Right - win.Width)),
             Math.Clamp(Top + (Height - win.Height) / 2, area.Top, Math.Max(area.Top, area.Bottom - win.Height)));
         win.Show(this);
@@ -747,7 +785,7 @@ internal sealed class MainForm : Form
     /// </summary>
     private async Task<(string token, long toneId)?> T3kAuthorizeAsync(string key, Tone3000Client.AuthRequest auth, List<string>? testLog)
     {
-        if (webEnv == null) return null;
+        if (webEnv == null || Hidden) return null;
         Uri? result;
         using (var win = new Tone3000Window(webEnv, auth.Url)
         {

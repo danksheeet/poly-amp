@@ -1,33 +1,33 @@
-/* Poly Amp — тёмная тема для всего приложения: графитовый фон с мягкими цветными отсветами,
-   панели чуть светлее фона, один яркий фиолетовый акцент. Те же цвета у доски «Play». */
+/* Poly Amp — тема «Графит»: ровный графитовый фон без отсветов и градиентов, плоские панели с тонкими линиями,
+   один фиолетовый акцент для действий и выбранного. Свечение — только у индикаторов. Те же цвета у доски «Play». */
 
 :root {
-  --bg: #111218;
-  --ink: #eceef5;
-  --ink-2: #a8abbb;
-  --ink-3: #747789;
-  --line: rgba(255, 255, 255, 0.07);
-  --line-2: rgba(255, 255, 255, 0.14);
-  --card: #17181f;
-  --card-solid: #20212a;
-  --fill: rgba(255, 255, 255, 0.05);
-  --fill-2: rgba(255, 255, 255, 0.1);
-  --accent: #6a6cf0;
-  --accent-2: #9c7bf6;
-  --accent-soft: rgba(124, 127, 242, 0.18);
+  --bg: #0e0f11;
+  --ink: #f3f4f6;
+  --ink-2: #bcc0c9;
+  --ink-3: #9196a1;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.16);
+  --card: #15161a;
+  --card-solid: #1c1d22;
+  --fill: rgba(255, 255, 255, 0.045);
+  --fill-2: rgba(255, 255, 255, 0.09);
+  --accent: #7c7ff5;
+  --accent-2: #7c7ff5;
+  --accent-soft: rgba(124, 127, 245, 0.14);
   --accent-ink: #ffffff;
   --good: #22c08a;
   --good-soft: rgba(34, 192, 138, 0.16);
   --bad: #f0565b;
   --bad-soft: rgba(240, 86, 91, 0.15);
   --warn: #f2a31b;
-  --r-xl: 28px;
-  --r-lg: 22px;
-  --r-md: 14px;
-  --r-sm: 10px;
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 14px 32px -18px rgba(0, 0, 0, 0.7);
-  --shadow-raise: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 14px -6px rgba(0, 0, 0, 0.55);
-  --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.35), 0 28px 64px -18px rgba(0, 0, 0, 0.8);
+  --r-xl: 14px;
+  --r-lg: 12px;
+  --r-md: 9px;
+  --r-sm: 6px;
+  --shadow-card: none;
+  --shadow-raise: none;
+  --shadow-pop: 0 20px 50px -20px rgba(0, 0, 0, 0.85);
   --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --text: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   color-scheme: dark;
@@ -35,7 +35,7 @@
 
 * { box-sizing: border-box; }
 
-html { height: 100%; background: var(--bg); }
+html { height: 100%; background: var(--bg); scrollbar-gutter: stable; } /* место под прокрутку всегда — шапка не сдвигается, когда страница длиннее окна */
 
 body {
   margin: 0;
@@ -45,19 +45,6 @@ body {
   color: var(--ink);
   font: 15px/1.5 var(--text);
   -webkit-font-smoothing: antialiased;
-}
-
-/* мягкие цветные отсветы за контентом */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(48% 60% at 0% 0%, rgba(124, 127, 242, 0.14), transparent 70%),
-    radial-gradient(40% 52% at 100% 0%, rgba(240, 86, 155, 0.08), transparent 70%),
-    radial-gradient(46% 50% at 100% 100%, rgba(45, 212, 191, 0.05), transparent 72%);
 }
 
 button, select, input { font: inherit; color: inherit; }
@@ -75,13 +62,12 @@ h2, h3 { font-family: var(--display); }
   align-items: center;
   gap: 14px 22px;
   flex-wrap: wrap;
-  padding: 14px 28px;
+  padding: 12px 24px;
   position: sticky;
   top: 0;
   z-index: 5;
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
-  backdrop-filter: blur(20px) saturate(1.5);
-  box-shadow: 0 1px 0 var(--line); /* линия снизу тенью, а не рамкой — высота шапки та же, расчёты высоты листа табов не сдвигаются */
+  background: var(--bg);
+  box-shadow: 0 1px 0 var(--line); /* линия снизу тенью, а не рамкой: в низком окне высоты листа табов считаются от шапки */
 }
 
 .brand {
@@ -93,36 +79,25 @@ h2, h3 { font-family: var(--display); }
 }
 .brand svg { width: 30px; height: 30px; flex: none; }
 
-.areas { display: flex; gap: 2px; padding: 4px; background: var(--fill); border-radius: 999px; }
+/* разделы — один ряд текстовых вкладок; выбранная — на светлой подложке */
+.areas { display: flex; gap: 2px; margin-left: 10px; }
 .area {
   border: 0;
   background: none;
-  padding: 9px 24px;
-  border-radius: 999px;
+  padding: 8px 14px;
+  border-radius: 8px;
   color: var(--ink-2);
-  font: 620 15.5px/1.2 var(--display);
-  letter-spacing: -0.01em;
+  font: 560 15px/1.2 var(--text);
   white-space: nowrap;
-  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+  transition: background 0.15s, color 0.15s;
 }
-.area:hover { color: var(--ink); }
-.area[aria-pressed="true"] { background: var(--ink); color: var(--bg); box-shadow: var(--shadow-raise); }
+.area:hover { color: var(--ink); background: var(--fill); }
+.area[aria-pressed="true"] { background: var(--fill-2); color: var(--ink); }
 
-.tabs { display: flex; gap: 2px; padding: 4px; background: var(--fill); border-radius: 999px; }
-.tab {
-  border: 0;
-  background: none;
-  padding: 8px 18px;
-  border-radius: 999px;
-  color: var(--ink-2);
-  font-weight: 550;
-  white-space: nowrap;
-  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
-}
-.tab:hover { color: var(--ink); }
-.tab[aria-selected="true"] { background: var(--card-solid); color: var(--ink); box-shadow: var(--shadow-raise); }
-
+/* справа три постоянные группы: инструменты (метроном, тюнер), звук (громкость, что слышно, вход), статус;
+   «Клавиши» и «Поддержать» — тихие значки в самом конце */
 .input { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.input > #keysBtn, .input > #supportBtn { order: 10; }
 
 .tuner-btn { border-radius: 999px; padding: 7px 16px; }
 .tuner-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
@@ -201,8 +176,7 @@ h2, h3 { font-family: var(--display); }
 .btn-primary {
   border-color: transparent;
   color: var(--accent-ink);
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent);
+  background: var(--accent);
 }
 .btn-primary:hover { filter: brightness(1.06); border-color: transparent; }
 .btn-lg { padding: 12px 28px; font-size: 16px; border-radius: 999px; }
@@ -216,8 +190,7 @@ h2, h3 { font-family: var(--display); }
   border-radius: 50%;
   border-color: transparent;
   color: var(--accent-ink);
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent);
+  background: var(--accent);
 }
 
 .seg { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: 12px; background: var(--fill); }
@@ -311,9 +284,8 @@ input[type="range"]:disabled { opacity: 0.45; cursor: default; }
 
 /* ---------- основная область ---------- */
 
-main { width: 100%; min-width: 0; max-width: 1180px; margin: 0 auto; padding: 6px 28px 16px; } /* min-width: 0 — широкий лист табов не распирает страницу */
-main:has(> #view-tabs:not([hidden])) { max-width: 1440px; } /* табам нужно больше места */
-main:has(> #view-play:not([hidden])) { max-width: 1440px; } /* в невысоком окне доска — обычной карточкой; в высоком — на всё окно (см. «Play на всё окно») */
+/* у всех разделов одни поля и одна ширина — при переходах края не прыгают; min-width: 0 — широкий лист табов не распирает страницу */
+main { width: 100%; min-width: 0; margin: 0 auto; padding: 14px 20px 16px; }
 
 .notice {
   display: flex;
@@ -330,28 +302,22 @@ main:has(> #view-play:not([hidden])) { max-width: 1440px; } /* в невысок
 .notice a { color: var(--accent-2); text-decoration: underline; text-underline-offset: 2px; }
 .notice-error { border-color: color-mix(in srgb, var(--bad) 32%, transparent); background: var(--bad-soft); color: #ffb4b6; }
 
-/* переключатель упражнений вкладки «Practice»: три карточки с названием и короткой подписью */
-.ex-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 20px; }
+/* упражнения в Practice и игры в Games — вкладки с чертой под выбранной; что делает каждое, говорит подсказка */
+.ex-switch { display: flex; gap: 22px; margin: 0 0 18px; border-bottom: 1px solid var(--line); }
 .ex-switch button {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
   min-width: 0;
-  padding: 11px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--card);
+  padding: 10px 2px 11px;
+  border: 0;
+  background: none;
   color: var(--ink-2);
-  text-align: left;
-  transition: border-color 0.15s, background 0.15s, color 0.15s;
+  transition: color 0.15s, box-shadow 0.15s;
 }
-.ex-switch button:hover { border-color: var(--line-2); color: var(--ink); }
-.ex-switch b { font: 650 15.5px/1.25 var(--display); color: var(--ink); }
-.ex-switch small { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.ex-switch button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); }
-.ex-switch button[aria-pressed="true"] small { color: var(--ink-2); }
-@media (max-width: 760px) { .ex-switch small { display: none; } }
+.ex-switch button:hover { color: var(--ink); }
+.ex-switch b { font: 600 14.5px/1.25 var(--text); color: inherit; }
+.ex-switch small { display: none; }
+.ex-switch button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
 
 .controls { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; margin-bottom: 18px; }
 .ctl { display: flex; flex-direction: column; gap: 7px; }
@@ -384,7 +350,7 @@ main:has(> #view-play:not([hidden])) { max-width: 1440px; } /* в невысок
 .stat-label { font-size: 12.5px; color: var(--ink-3); }
 
 .progress { height: 4px; background: var(--fill-2); border-radius: 2px; overflow: hidden; margin: -6px 4px 18px; }
-.progress > div { height: 100%; width: 0; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.25s; }
+.progress > div { height: 100%; width: 0; border-radius: 2px; background: var(--accent); transition: width 0.25s; }
 
 .feedback { min-height: 24px; margin: 12px 4px 0; font-weight: 550; color: var(--ink-3); }
 .feedback.good { color: var(--good); }
@@ -409,13 +375,13 @@ main:has(> #view-play:not([hidden])) { max-width: 1440px; } /* в невысок
 .fb-host.narrow .fretboard { min-width: 0; }
 
 /* гриф — тёмный палисандр, никелевые лады, костяной порожек */
-.fb-board { fill: #221d1b; stroke: rgba(255, 255, 255, 0.08); }
-.fb-inlay { fill: rgba(255, 255, 255, 0.13); }
-.fb-fret { stroke: rgba(214, 216, 226, 0.34); stroke-width: 2; }
+.fb-board { fill: #19191c; stroke: rgba(255, 255, 255, 0.08); }
+.fb-inlay { fill: rgba(255, 255, 255, 0.2); }
+.fb-fret { stroke: rgba(255, 255, 255, 0.3); stroke-width: 2; }
 .fb-nut { fill: #d9d3c4; }
-.fb-string { stroke: #a3a5b3; stroke-linecap: round; }
+.fb-string { stroke: #cfd2da; stroke-linecap: round; }
 .fb-open-label { fill: var(--ink-3); font-size: 11px; font-weight: 600; }
-.fb-num { fill: var(--ink-3); font-size: 12px; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.fb-num { fill: var(--ink-2); font-size: 13px; text-anchor: middle; font-variant-numeric: tabular-nums; }
 
 .mk { pointer-events: none; }
 .mk circle { fill: #2c2d38; stroke: rgba(255, 255, 255, 0.28); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; }
@@ -506,13 +472,12 @@ main:has(> #view-play:not([hidden])) { max-width: 1440px; } /* в невысок
 .tuner.is-ok .string-btn.is-near b { color: var(--good); }
 
 /* «поддержать автора»: кнопка в шапке и окно со звездой на GitHub и криптоадресами */
-.support-btn { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 7px 15px 7px 12px; }
-.support-btn svg { width: 15px; height: 15px; color: #f2668b; }
-.support-btn[aria-pressed="true"] { background: rgba(242, 102, 139, 0.14); border-color: rgba(242, 102, 139, 0.4); }
-@media (max-width: 1560px) {
-  .support-btn { padding: 7px 10px; }
-  .support-btn span { display: none; }
-}
+/* «Поддержать» — тихий значок без подписи: сердце краснеет при наведении */
+.support-btn { display: inline-flex; align-items: center; padding: 8px 9px; border-color: transparent; background: transparent; color: var(--ink-3); }
+.support-btn span { display: none; }
+.support-btn svg { width: 16px; height: 16px; }
+.support-btn:hover { border-color: transparent; background: var(--fill); color: #f2668b; }
+.support-btn[aria-pressed="true"] { background: rgba(242, 102, 139, 0.14); border-color: transparent; color: #f2668b; }
 .support-modal { width: min(580px, 94vw); }
 .sp-lead { margin: 0 0 16px; color: var(--ink-2); line-height: 1.55; }
 .sp-star { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 24px; }
@@ -540,7 +505,8 @@ main:has(> #view-play:not([hidden])) { max-width: 1440px; } /* в невысок
 .sp-foot a { color: var(--accent-2); text-decoration: underline; text-underline-offset: 2px; }
 
 /* горячие клавиши: кнопка в шапке и окно со списком */
-.keys-btn { display: inline-flex; align-items: center; border-radius: 999px; padding: 7px 10px; color: var(--ink-2); }
+.keys-btn { display: inline-flex; align-items: center; padding: 8px 9px; border-color: transparent; background: transparent; color: var(--ink-3); }
+.keys-btn:hover { border-color: transparent; background: var(--fill); color: var(--ink); }
 .keys-btn svg { width: 17px; height: 17px; }
 .keys-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
 .modal.keys-modal { width: min(860px, 94vw); max-height: 92vh; overflow-y: auto; }
@@ -641,7 +607,7 @@ html:not(.is-native) .native-only { display: none; }
   border-radius: 999px;
   background: var(--card);
 }
-html[data-view="tabs"] .metro-top { display: none; } /* у табов свой клик метронома */
+html[data-view="tabs"] .metro-top { visibility: hidden; } /* у табов свой клик метронома; место остаётся, шапка не сдвигается */
 .mt-play {
   width: 30px;
   height: 30px;
@@ -650,7 +616,7 @@ html[data-view="tabs"] .metro-top { display: none; } /* у табов свой �
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: #fff;
   font-size: 11px;
 }
@@ -695,11 +661,16 @@ html[data-view="tabs"] .metro-top { display: none; } /* у табов свой �
 @media (max-width: 1440px) {
   .mt-open small { display: none; }
 }
+/* «hearing» и полоска входа — в одном гнезде шапки, одна поверх другой: на каждом экране видна нужная (или ни одной),
+   а место гнезда не меняется, и шапка не сдвигается при переходах */
+.hear-slot { display: grid; align-items: center; justify-items: start; }
+.hear-slot > * { grid-area: 1 / 1; }
+.heard.is-idle { visibility: hidden; }
 /* на экране Play вход показывает сам канал — в шапке он лишний */
-html[data-view="play"] .heard, html[data-view="play"] .input > .meter { display: none; }
+html[data-view="play"] .heard, html[data-view="play"] .hear-slot > .meter { visibility: hidden; }
 /* в упражнениях слышимую ноту показывает «hearing», полоска уровня рядом не нужна */
-html[data-view="notes"] .input > .meter, html[data-view="scales"] .input > .meter, html[data-view="chords"] .input > .meter,
-html[data-view="rain"] .input > .meter, html[data-view="glide"] .input > .meter, html[data-view="walls"] .input > .meter { display: none; }
+html[data-view="notes"] .hear-slot > .meter, html[data-view="scales"] .hear-slot > .meter, html[data-view="chords"] .hear-slot > .meter,
+html[data-view="rain"] .hear-slot > .meter, html[data-view="glide"] .hear-slot > .meter, html[data-view="walls"] .hear-slot > .meter { visibility: hidden; }
 /* шапка в одну строку: чем уже окно, тем компактнее мастер, плашка звука и индикатор входа */
 @media (max-width: 1700px) {
   .ms-label { display: none; }
@@ -707,9 +678,9 @@ html[data-view="rain"] .input > .meter, html[data-view="glide"] .input > .meter,
 @media (max-width: 1700px) {
   .chip-drv { display: none; }
 }
-/* в «Learn» три вкладки: в окне поуже вкладки плотнее, а у «hearing» остаётся только сама нота */
+/* в окне поуже вкладки разделов плотнее, а у «hearing» остаётся только сама нота */
 @media (max-width: 1700px) {
-  .tab { padding: 8px 13px; }
+  .area { padding: 8px 12px; }
   .heard { min-width: 0; }
   .heard-label { display: none; }
 }
@@ -717,7 +688,18 @@ html[data-view="rain"] .input > .meter, html[data-view="glide"] .input > .meter,
   .ms-track { width: 84px; }
 }
 @media (max-width: 1440px) {
-  .tab { padding: 8px 11px; }
+  .area { padding: 8px 10px; }
+  .areas { margin-left: 4px; }
+}
+/* в узком окне от логотипа остаётся значок — шапка не переносится на вторую строку */
+@media (max-width: 1360px) {
+  .brand span { display: none; }
+}
+/* окно у минимальной ширины: промежутки плотнее, у статуса звука — только индикатор (подробности — в подсказке и в окне настроек) */
+@media (max-width: 1120px) {
+  .top { gap: 12px 14px; padding: 12px 16px; }
+  .input { gap: 8px; }
+  .audio-chip:not(.is-error) { width: 38px; min-height: 38px; justify-content: center; gap: 0; padding: 0; font-size: 0; }
 }
 @media (max-width: 1400px) {
   .ms-track { width: 84px; }
@@ -726,18 +708,20 @@ html[data-view="rain"] .input > .meter, html[data-view="glide"] .input > .meter,
 @media (max-width: 1240px) {
   .ms-track { display: none; } /* ползунок остаётся в микшере */
 }
-/* на экране «Play» нет второй полосы вкладок — подпись Master помещается и в окне поуже */
-@media (min-width: 1241px) {
-  html[data-view="play"] .ms-label { display: inline; }
-}
 @media (max-width: 700px) {
   .keys-grid { grid-template-columns: 1fr; }
 }
 
-.tuner-modal { width: min(740px, 94vw); }
-.tuner-modal .tuner { background: none; border: 0; box-shadow: none; padding: 0 0 4px; }
-.tuner-modal .tuner-note { height: 150px; }
-.tuner-modal .tn-name { font-size: 150px; }
+/* тюнер компактный: окно по содержимому, крупная нота, шкала и струны без лишних полей */
+.tuner-modal { width: min(560px, 94vw); }
+.tuner-modal .tuner { background: none; border: 0; box-shadow: none; padding: 0 0 2px; }
+.tuner-modal .tuner-note { height: 118px; }
+.tuner-modal .tn-name { font-size: 118px; }
+.tuner-modal .tn-oct { margin-top: 14px; font-size: 28px; }
+.tuner-modal .tuner-hint { margin: 2px 0 14px; font-size: 16px; }
+.tuner-modal .gauge { height: 56px; }
+.tuner-modal .tuner-read { margin: 8px 0 18px; }
+.tuner-modal .hint { margin: 12px 0 0; }
 
 /* ---------- табулатура (гаммы) ---------- */
 
@@ -772,7 +756,7 @@ html[data-view="rain"] .input > .meter, html[data-view="glide"] .input > .meter,
 .game-stage {
   position: relative;
   height: clamp(320px, calc(100vh - 400px), 560px);
-  background: radial-gradient(80% 60% at 50% 0%, rgba(106, 108, 240, 0.08), transparent 70%), #14151c;
+  background: #121316;
 }
 .game-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .game-overlay {
@@ -853,10 +837,9 @@ html[data-view="rain"] .input > .meter, html[data-view="glide"] .input > .meter,
   height: 46px;
   border-radius: 50%;
   color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+  background: var(--accent);
 }
-.ib-play:hover:not(:disabled) { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; filter: brightness(1.07); }
+.ib-play:hover:not(:disabled) { background: var(--accent); color: #fff; filter: brightness(1.08); }
 .ib-play .ic { width: 22px; height: 22px; }
 
 /* библиотека слева от таба: высота — по колонке таба, список прокручивается */
@@ -950,18 +933,25 @@ html[data-view="rain"] .input > .meter, html[data-view="glide"] .input > .meter,
 .btn-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 .btn-danger:hover { filter: brightness(1.08); border-color: var(--bad); }
 
-.tb { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* песня, плеер и строка режима — одна панель из трёх рядов, разделённых линией; под ней лист */
+.tb { position: relative; display: flex; flex-direction: column; gap: 0; min-width: 0; }
 .tb-top, .tb-transport, .tb-status {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  padding: 8px 12px;
+  padding: 6px 10px;
   border: 1px solid var(--line);
-  border-radius: var(--r-lg);
+  border-top-width: 0;
+  border-radius: 0;
   background: var(--card);
-  box-shadow: var(--shadow-card);
 }
+.tb-top { border-top-width: 1px; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.tb:has(> .tb-transport[hidden]) .tb-top { border-radius: var(--r-lg); }
+.tb:has(> .tb-status[hidden]) .tb-transport, .tb-status { border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.tb > .notice, .tb > .tb-score, .tb > .tb-fret { margin-top: 10px; } /* .tb-hw не трогаем: он стоит поверх листа по его координатам */
+.ib-lbl { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 8px; font-size: 13px; font-weight: 600; }
+.ib-lbl .ic { width: 20px; height: 20px; }
 .tb-open { display: inline-flex; align-items: center; gap: 6px; border-radius: 12px; }
 .tb-open .ic { margin: 0; }
 .tb-song { flex: 1; min-width: 140px; display: flex; align-items: baseline; gap: 4px; overflow: hidden; white-space: nowrap; }
@@ -1310,25 +1300,21 @@ html.is-native .text-input { user-select: text; }
 /* ================= область «Играть»: тёмная доска с цепочкой ================= */
 
 .rig {
-  --b-bg: #111218;
-  --b-panel: #17181f;
-  --b-raise: #20212a;
-  --b-raise-2: #2a2b36;
-  --b-line: rgba(255, 255, 255, 0.07);
-  --b-line-2: rgba(255, 255, 255, 0.14);
-  --b-ink: #eceef5;
-  --b-ink-2: #a8abbb;
-  --b-ink-3: #727587;
+  --b-bg: #0e0f11;
+  --b-panel: #15161a;
+  --b-raise: #1c1d22;
+  --b-raise-2: #24252b;
+  --b-line: rgba(255, 255, 255, 0.08);
+  --b-line-2: rgba(255, 255, 255, 0.16);
+  --b-ink: #f3f4f6;
+  --b-ink-2: #bcc0c9;
+  --b-ink-3: #9196a1;
   position: relative;
   padding: 16px 18px 18px;
   color: var(--b-ink);
-  background:
-    radial-gradient(55% 70% at 0% 0%, rgba(124, 127, 242, 0.17), transparent 62%),
-    radial-gradient(45% 60% at 100% 0%, rgba(240, 86, 155, 0.1), transparent 62%),
-    var(--b-bg);
-  border: 1px solid rgba(255, 255, 255, 0.04);
+  background: var(--b-bg);
+  border: 1px solid var(--b-line);
   border-radius: var(--r-xl);
-  box-shadow: 0 34px 70px -34px rgba(17, 18, 24, 0.6), 0 2px 8px rgba(17, 18, 24, 0.18);
   color-scheme: dark;
 }
 .rig ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -1367,7 +1353,7 @@ html.is-native .text-input { user-select: text; }
   transition: background 0.15s, border-color 0.15s;
 }
 .rbtn:hover { border-color: var(--b-line-2); background: var(--b-raise-2); }
-.rbtn-accent { border-color: transparent; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+.rbtn-accent { border-color: transparent; color: #fff; background: var(--accent); }
 .rbtn-accent:hover { border-color: transparent; filter: brightness(1.1); }
 .rbtn.mute.is-muted { background: var(--bad); border-color: var(--bad); color: #fff; }
 .rig .btn-t3k {
@@ -1386,7 +1372,7 @@ html.is-native .text-input { user-select: text; }
 .input-dark { background: var(--b-raise); border-color: var(--b-line-2); color: var(--b-ink); }
 .select-dark { background-color: var(--b-raise); border-color: var(--b-line); color: var(--b-ink); border-radius: 999px; font-size: 13.5px; }
 .select-dark:hover { border-color: var(--b-line-2); }
-.select-dark option, .select-dark optgroup { background: #20212a; color: var(--b-ink); }
+.select-dark option, .select-dark optgroup { background: #1c1d22; color: var(--b-ink); }
 .seg-dark { background: rgba(0, 0, 0, 0.32); }
 .seg-dark button { color: var(--b-ink-3); }
 .seg-dark button:hover { color: var(--b-ink); }
@@ -1469,10 +1455,10 @@ html.is-native .text-input { user-select: text; }
 .ch-io-v { color: var(--b-ink-2); font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ch-io.is-muted .ch-io-v { color: #ff8a8e; }
 .ch-slots { position: relative; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 8px; }
-.slot { --c: #888; position: relative; flex: none; display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 8px 0 6px; border-radius: 9px; border: 1px solid var(--b-line); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 10%, #1d1e26), #1b1c23 70%); color: var(--b-ink); text-align: left; cursor: pointer; user-select: none; transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s; }
+.slot { --c: #888; position: relative; flex: none; display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 8px 0 6px; border-radius: 9px; border: 1px solid var(--b-line); background: color-mix(in srgb, var(--c) 5%, #18191d); color: var(--b-ink); text-align: left; cursor: pointer; user-select: none; transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s; }
 .slot:hover { border-color: color-mix(in srgb, var(--c) 45%, transparent); }
 .slot:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
-.slot.is-selected { border-color: var(--c); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 22%, #1d1e26), #1d1e26 80%); box-shadow: 0 0 0 1px var(--c), 0 6px 18px -8px color-mix(in srgb, var(--c) 70%, transparent); }
+.slot.is-selected { border-color: var(--c); background: color-mix(in srgb, var(--c) 11%, #1c1d22); box-shadow: inset 3px 0 0 var(--c); }
 .slot.is-off .slot-ic, .slot.is-off .slot-txt { opacity: 0.45; }
 .slot.is-drag { opacity: 0.3; }
 .slot.is-pending, .slot.is-empty { border-style: dashed; }
@@ -1573,7 +1559,6 @@ html.is-native .text-input { user-select: text; }
   border: 1px solid var(--b-line);
   background: var(--b-panel);
 }
-.detail::before { content: ""; position: absolute; inset: 0 0 auto; height: 130px; background: radial-gradient(60% 100% at 8% 0%, color-mix(in srgb, var(--c) 17%, transparent), transparent 70%); pointer-events: none; }
 .detail > * { position: relative; }
 .detail.is-off .dt-knobs, .detail.is-off .dt-tone { opacity: 0.45; }
 .dt-head { display: flex; align-items: center; gap: 12px; }
@@ -1585,7 +1570,7 @@ html.is-native .text-input { user-select: text; }
 .dt-tools { display: flex; align-items: center; gap: 6px; }
 .power { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--b-line); background: var(--b-raise); color: var(--b-ink-3); transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
 .power svg { width: 17px; height: 17px; }
-.power[aria-pressed="true"] { color: #111218; background: var(--c); border-color: var(--c); box-shadow: 0 0 16px -3px var(--c); }
+.power[aria-pressed="true"] { color: #111218; background: var(--c); border-color: var(--c); }
 
 .dt-tone { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 4px 14px; align-items: center; padding: 12px; border-radius: 16px; border: 1px solid var(--b-line); background: rgba(0, 0, 0, 0.22); }
 .dt-cover { width: 60px; height: 60px; display: grid; place-items: center; overflow: hidden; border-radius: 14px; color: var(--c); background: color-mix(in srgb, var(--c) 12%, #111218); }
@@ -1618,9 +1603,9 @@ html.is-native .text-input { user-select: text; }
 .knob { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 1px; border-radius: 14px; cursor: ns-resize; touch-action: none; }
 .knob svg { display: block; overflow: visible; }
 .knob-track { fill: none; stroke: rgba(255, 255, 255, 0.1); stroke-width: 3; stroke-linecap: round; }
-.knob-arc { fill: none; stroke: var(--tint-strong, var(--accent)); stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--tint-strong, var(--accent)) 60%, transparent)); }
-.knob-cap { fill: #2c2d38; stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.6)); transition: stroke 0.15s; }
-.knob-face { fill: #22232c; }
+.knob-arc { fill: none; stroke: var(--tint-strong, var(--accent)); stroke-width: 3; stroke-linecap: round; }
+.knob-cap { fill: #26272d; stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; transition: stroke 0.15s; }
+.knob-face { fill: #1f2025; }
 .knob-pointer { stroke: #f1f2f7; stroke-width: 2.6; stroke-linecap: round; }
 .knob:hover .knob-cap, .knob.is-drag .knob-cap { stroke: var(--tint-strong, var(--accent)); }
 .knob-label { color: var(--b-ink-2, var(--ink-2)); font-size: 12.5px; font-weight: 550; }

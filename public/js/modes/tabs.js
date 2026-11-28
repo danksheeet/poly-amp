@@ -161,12 +161,12 @@ export function createTabs(root, { engine, store, chain }) {
           <span data-ref="total">0:00</span>
         </div>
         <button class="tb-chip" data-ref="speedBtn" title="Speed (− / +)" aria-haspopup="true">${icon('speed')}<span data-ref="speedOut"></span></button>
-        <button class="ib" data-ref="loop" aria-pressed="false" title="Loop: repeat over and over. Select bars with the mouse to loop only them (L)">${icon('loop')}</button>
+        <button class="ib ib-lbl" data-ref="loop" aria-pressed="false" title="Loop: repeat over and over. Select bars with the mouse to loop only them (L)">${icon('loop')}<span>Loop</span></button>
         <button class="ib" data-ref="metro" aria-pressed="false" title="Metronome click (M)">${icon('metronome')}</button>
-        <button class="ib" data-ref="countIn" aria-pressed="false" title="Count-in bar before playback (C)">${icon('countIn')}</button>
+        <button class="ib ib-lbl" data-ref="countIn" aria-pressed="false" title="Count-in bar before playback (C)">${icon('countIn')}<span>Count-in</span></button>
         <span class="tb-sep"></span>
         <button class="ib" data-ref="volBtn" title="Tab volume and reverb" aria-haspopup="true"></button>
-        <button class="ib" data-ref="hwBtn" aria-pressed="false" title="Highway: the notes fly toward a fretboard, play each one as it reaches the strings (H)" aria-label="Highway">${icon('highway')}</button>
+        <button class="ib ib-lbl" data-ref="hwBtn" aria-pressed="false" title="Highway: the notes fly toward a fretboard, play each one as it reaches the strings (H)">${icon('highway')}<span>Highway</span></button>
         <div class="seg seg-sm tb-levels" data-ref="levels" hidden title="How many notes the highway shows: start easy, add notes as you get it. Auto: each part of the song has its own level — it goes up when you play the part cleanly and down when you miss a lot">${[...LEVELS, 'Auto'].map((n, i) => `<button data-l="${i + 1}">${n}</button>`).join('')}</div>
         <button class="ib" data-ref="profile" aria-pressed="false" title="Show notation above the tab (N)" aria-label="Notation above the tab">${icon('staff')}</button>
         <button class="ib" data-ref="zoomOut" title="Smaller (Ctrl+−)" aria-label="Smaller">${icon('zoomOut')}</button>
@@ -307,6 +307,22 @@ export function createTabs(root, { engine, store, chain }) {
       throw e;
     }
     const base = new URL(VENDOR, location.href).href;
+    // надписи листа (название, строй, темп, обозначения) alphaTab набирает Georgia с засечками — переводим их на шрифт
+    // приложения. Цифры табулатуры (Arial) не трогаем: по их размерам ставятся отметки попаданий и промахов.
+    const appFonts = (a) => {
+      const res = a.settings.display.resources;
+      const seen = new Set();
+      const fix = (f) => {
+        if (!f || typeof f !== 'object' || seen.has(f)) return;
+        seen.add(f);
+        if ((f.families || []).some((x) => /georgia/i.test(x))) f.families = ['Segoe UI Variable Text', 'Segoe UI', 'sans-serif'];
+      };
+      for (const f of res.elementFonts?.values?.() || []) fix(f);
+      for (const k of ['copyrightFont', 'titleFont', 'subTitleFont', 'wordsFont', 'effectFont', 'fingeringFont', 'inlineFingeringFont', 'markerFont', 'directionsFont']) {
+        try { fix(res[k]); } catch {}
+      }
+      a.updateSettings();
+    };
     api = new AT.AlphaTabApi(ref.at, {
       // includeNoteBounds: границы каждой ноты — по ним подсвечиваются попадания и промахи
       core: { fontDirectory: base + 'font/', scriptFile: base + 'alphaTab.js', includeNoteBounds: true },
@@ -314,14 +330,14 @@ export function createTabs(root, { engine, store, chain }) {
         staveProfile: profileValue(),
         scale: opts.zoom,
         layoutMode: AT.LayoutMode.Page,
-        // тёмный лист: светлые ноты и цифры, приглушённые линейки
+        // тёмный лист в цветах «Графита»: светлые ноты и цифры, спокойные линейки, номера тактов цветом акцента
         resources: {
-          mainGlyphColor: '#e6e8f0',
-          secondaryGlyphColor: 'rgba(230, 232, 240, 0.45)',
-          scoreInfoColor: '#e6e8f0',
-          staffLineColor: '#4b4d5c',
-          barSeparatorColor: '#8a8d9e',
-          barNumberColor: '#a98bff',
+          mainGlyphColor: '#f3f4f6',
+          secondaryGlyphColor: 'rgba(243, 244, 246, 0.45)',
+          scoreInfoColor: '#f3f4f6',
+          staffLineColor: '#3b3d44',
+          barSeparatorColor: '#80848f',
+          barNumberColor: '#7c7ff5',
         },
       },
       player: {
@@ -337,6 +353,7 @@ export function createTabs(root, { engine, store, chain }) {
         enablePlaybackRangeSelection: true,
       },
     });
+    appFonts(api);
     setLoading(false);
     api.scoreLoaded.on(onScore);
     api.renderFinished.on(() => {

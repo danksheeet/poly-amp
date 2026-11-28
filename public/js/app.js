@@ -1,4 +1,4 @@
-// Оболочка приложения: области «Играть» и «Учиться», тюнер, подключение звука, индикаторы, метроном.
+// Оболочка приложения: разделы Play, Practice, Tabs и Games, тюнер, подключение звука, индикаторы, метроном.
 import { engine, isNative } from './engine.js';
 import { store } from './store.js';
 import { noteName, noteOctave } from './music.js';
@@ -24,7 +24,7 @@ const chain = createChain(engine, store, START_CHAIN);
 const deps = { engine, store, chain };
 deps.t3k = createTone3000($('t3k'), deps);
 
-// ---------- две области: «Играть» (цепочка звука) и «Учиться» (упражнения) ----------
+// ---------- разделы: Play (цепочка звука), Practice (упражнения), Tabs, Games ----------
 const views = {
   play: createRig($('view-play'), deps),
   notes: createNotes($('view-notes'), deps),
@@ -37,8 +37,7 @@ const views = {
 };
 const PRACTICE = ['notes', 'scales', 'chords']; // три упражнения на одной вкладке «Practice», между ними — переключатель
 const GAMES = ['rain', 'glide', 'walls']; // мини-игры на вкладке «Games», переключатель такой же
-const areaButtons = [...document.querySelectorAll('.area')];
-const tabs = [...document.querySelectorAll('#learnTabs .tab')];
+const areaButtons = [...document.querySelectorAll('.area')]; // один ряд разделов: Play · Practice · Tabs · Games
 const exButtons = [...document.querySelectorAll('#practiceNav button, #gamesNav button')];
 let current = null;
 
@@ -48,12 +47,10 @@ function show(id) {
   document.documentElement.dataset.view = id; // по нему «Play» и табы растягиваются на всё окно
   // у табов свой клик метронома, нижней панели там нет — общий метроном не должен тикать невидимым
   if (id === 'tabs' && engine.metro.running) $('mToggle').click();
-  const area = id === 'play' ? 'play' : 'learn';
-  for (const b of areaButtons) b.setAttribute('aria-pressed', b.dataset.area === area);
   const isPractice = PRACTICE.includes(id);
   const isGame = GAMES.includes(id);
-  for (const t of tabs) t.setAttribute('aria-selected', t.dataset.tab === (isPractice ? 'practice' : isGame ? 'games' : id));
-  $('learnTabs').hidden = area !== 'learn';
+  const area = isPractice ? 'practice' : isGame ? 'games' : id;
+  for (const b of areaButtons) b.setAttribute('aria-pressed', b.dataset.area === area);
   $('practiceNav').hidden = !isPractice;
   $('gamesNav').hidden = !isGame;
   for (const b of exButtons) b.setAttribute('aria-pressed', b.dataset.ex === id);
@@ -66,15 +63,12 @@ function show(id) {
     if (k !== id) views[k].setActive(false);
   }
   views[id].setActive(true);
-  $('heard').hidden = id === 'chords' || id === 'tabs'; // у аккордов и табов свой индикатор
+  $('heard').classList.toggle('is-idle', id === 'chords' || id === 'tabs'); // у аккордов и табов свой индикатор
   store.set('view', id);
-  if (area === 'learn') store.set('learnTab', id);
 }
-for (const b of areaButtons) {
-  b.addEventListener('click', () => show(b.dataset.area === 'play' ? 'play' : store.get('learnTab', 'notes')));
-}
-const tabView = (tab) => (tab === 'practice' ? store.get('practiceTab', 'notes') : tab === 'games' ? store.get('gamesTab', GAMES[0]) : tab);
-for (const t of tabs) t.addEventListener('click', () => show(tabView(t.dataset.tab)));
+// раздел открывается на том упражнении или игре, где остановились в прошлый раз
+const areaView = (a) => (a === 'practice' ? store.get('practiceTab', 'notes') : a === 'games' ? store.get('gamesTab', GAMES[0]) : a);
+for (const b of areaButtons) b.addEventListener('click', () => show(areaView(b.dataset.area)));
 for (const b of exButtons) b.addEventListener('click', () => show(b.dataset.ex));
 
 // ---------- тюнер: открывается поверх любой области ----------

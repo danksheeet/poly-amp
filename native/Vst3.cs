@@ -429,6 +429,10 @@ internal sealed unsafe class PluginWindow : Form
     public Vst3Block Block => block;
     public event Action<PluginWindow>? Closed2;
 
+    /// <summary>Показать, не забирая фокус (самопроверка со снимком).</summary>
+    public bool NoActivate;
+    protected override bool ShowWithoutActivation => NoActivate;
+
     public PluginWindow(Vst3Block block)
     {
         this.block = block;

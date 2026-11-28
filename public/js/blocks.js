@@ -41,7 +41,7 @@ export const BLOCKS = {
     params: { thresh: { label: 'Threshold', min: -80, max: -30, def: -62, fmt: dbInt } },
   },
   comp: {
-    name: 'Compressor', role: 'compressor', tag: 'COMP', icon: 'comp', group: 'builtin', color: '#38bdf8',
+    name: 'Compressor', role: 'evens out dynamics', tag: 'COMP', icon: 'comp', group: 'builtin', color: '#38bdf8',
     params: {
       thresh: { label: 'Threshold', min: -50, max: 0, def: -24, fmt: dbInt },
       ratio: { label: 'Ratio', min: 1, max: 12, def: 4, fmt: (v) => v.toFixed(1) + ':1' },
@@ -83,25 +83,25 @@ export const BLOCKS = {
     },
   },
   chorus: {
-    name: 'Chorus', role: 'chorus', tag: 'MOD', icon: 'chorus', group: 'builtin', color: '#60a5fa',
+    name: 'Chorus', role: 'shimmer and width', tag: 'MOD', icon: 'chorus', group: 'builtin', color: '#60a5fa',
     params: { rate: { label: 'Rate', min: 0.1, max: 5, def: 0.8, fmt: hz }, depth: k('Depth'), mix: k('Mix') },
   },
   phaser: {
-    name: 'Phaser', role: 'phaser', tag: 'MOD', icon: 'phaser', group: 'builtin', color: '#f472b6',
+    name: 'Phaser', role: 'sweeping swirl', tag: 'MOD', icon: 'phaser', group: 'builtin', color: '#f472b6',
     params: {
       rate: { label: 'Rate', min: 0.05, max: 4, def: 0.5, fmt: hz }, depth: k('Depth', 0.7),
       feedback: { label: 'Feedback', min: 0, max: 0.9, def: 0.3, fmt: pct(0.9) }, mix: k('Mix'),
     },
   },
   tremolo: {
-    name: 'Tremolo', role: 'tremolo', tag: 'MOD', icon: 'tremolo', group: 'builtin', color: '#2dd4bf',
+    name: 'Tremolo', role: 'pulsing volume', tag: 'MOD', icon: 'tremolo', group: 'builtin', color: '#2dd4bf',
     params: {
       shape: { label: 'Shape', choices: ['Sine', 'Square', 'Harmonic'], def: 0 },
       rate: { label: 'Rate', min: 0.5, max: 12, def: 4.5, fmt: hz }, depth: k('Depth', 0.6),
     },
   },
   delay: {
-    name: 'Delay', role: 'delay', tag: 'DELAY', icon: 'delay', group: 'builtin', color: '#818cf8',
+    name: 'Delay', role: 'echoes', tag: 'DELAY', icon: 'delay', group: 'builtin', color: '#818cf8',
     params: {
       time: { label: 'Time', min: 50, max: 800, def: 380, fmt: (v) => Math.round(v) + ' ms' },
       feedback: { label: 'Feedback', min: 0, max: 0.85, def: 0.35, fmt: pct(0.85) },
