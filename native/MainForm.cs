@@ -107,6 +107,7 @@ internal sealed class MainForm : Form
             core.Settings.IsZoomControlEnabled = false;
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.WebMessageReceived += OnWebMessage;
+            core.ProcessFailed += OnProcessFailed;
             if (shotPath != null) core.NavigationCompleted += async (_, _) => await Screenshot();
             if (t3kTestPath != null) core.NavigationCompleted += async (_, _) => await T3kSelfTest();
             if (ssTestPath != null) core.NavigationCompleted += (_, _) => BeginInvoke(SongsterrSelfTest);
@@ -288,6 +289,16 @@ internal sealed class MainForm : Form
                     break;
                 case "chroma":
                     engine.SetChromaEnabled(Int(m, "on") != 0);
+                    break;
+                case "log":
+                    // ошибки интерфейса — в тот же журнал
+                    CrashLog.Write(Str(m, "kind") == "js" ? "js" : "ui", Str(m, "text"));
+                    break;
+                case "copyCrashLog":
+                    Post(JsonSerializer.Serialize(new { t = "crashLogCopied", ok = Errors.CopyLog() }));
+                    break;
+                case "testCrash":
+                    TestCrash(Str(m, "kind"));
                     break;
             }
         }
@@ -970,10 +981,74 @@ internal sealed class MainForm : Form
             BeginInvoke(() =>
             {
                 if (closing || IsDisposed) return;
-                try { action(); } catch { /* окно закрывается */ }
+                try { action(); }
+                catch (Exception ex)
+                {
+                    // окно ещё открыто — значит, это не закрытие, а ошибка: в журнал
+                    if (!closing && !IsDisposed) CrashLog.Write("ui", ex);
+                }
             });
         }
         catch { /* окно закрывается */ }
+    }
+
+    // ---------- сбои WebView2 ----------
+
+    private readonly List<DateTime> renderCrashes = new();
+
+    /// <summary>Упал процесс интерфейса: окно пустое, а звук играет дальше. Страницу загружаем заново (не больше трёх
+    /// раз за две минуты), при падении всего WebView2 предлагаем перезапуск. Всё — в журнал.</summary>
+    private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
+    {
+        CrashLog.Write("webview", $"{e.ProcessFailedKind}, reason {e.Reason}, exit code {e.ExitCode}, {e.ProcessDescription}".TrimEnd(' ', ','));
+        if (closing) return;
+        switch (e.ProcessFailedKind)
+        {
+            case CoreWebView2ProcessFailedKind.RenderProcessExited:
+                renderCrashes.Add(DateTime.UtcNow);
+                renderCrashes.RemoveAll(t => DateTime.UtcNow - t > TimeSpan.FromMinutes(2));
+                if (renderCrashes.Count <= 3)
+                {
+                    SafeInvoke(() => web.CoreWebView2?.Reload());
+                    return;
+                }
+                if (!Hidden)
+                    SafeInvoke(() => MessageBox.Show(this,
+                        "The Poly Amp window keeps crashing. Restart the app; the details are saved in " + CrashLog.PathName + ".",
+                        "Poly Amp", MessageBoxButtons.OK, MessageBoxIcon.Error));
+                break;
+            case CoreWebView2ProcessFailedKind.BrowserProcessExited:
+                // WebView2 закрылся целиком: окно интерфейса без перезапуска не вернуть
+                if (!Hidden)
+                    SafeInvoke(() =>
+                    {
+                        if (MessageBox.Show(this,
+                                "The Poly Amp window stopped working. Restart the app now?\n\nThe details are saved in " + CrashLog.PathName + ".",
+                                "Poly Amp", MessageBoxButtons.YesNo, MessageBoxIcon.Error) == DialogResult.Yes)
+                            Application.Restart();
+                    });
+                break;
+            // процессы видеокарты и служебные WebView2 перезапускает сам; «не отвечает» — только в журнал:
+            // тяжёлую работу (большой таб) перезагрузка оборвала бы
+        }
+    }
+
+    /// <summary>Самопроверка (только с --screenshot): сбои по заказу — упавший интерфейс, ошибка в окне, в фоне.</summary>
+    private void TestCrash(string kind)
+    {
+        if (!Hidden) return;
+        switch (kind)
+        {
+            case "renderer":
+                _ = web.CoreWebView2?.CallDevToolsProtocolMethodAsync("Page.crash", "{}");
+                break;
+            case "ui":
+                BeginInvoke(() => throw new InvalidOperationException("self-test: error on the window thread"));
+                break;
+            case "background":
+                new Thread(() => throw new InvalidOperationException("self-test: error on a background thread")) { IsBackground = true }.Start();
+                break;
+        }
     }
 
     /// <summary>Самопроверка: открывает окно TONE3000, подсовывает ему адрес возврата и пишет, что произошло.</summary>

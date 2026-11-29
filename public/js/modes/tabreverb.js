@@ -47,8 +47,50 @@ function build(ctx) {
   limit.connect(ctx.destination);
   const g = { ctx, input, dry, wet };
   apply(g, true);
+  // устройство вывода отказало (Chromium сообщает об этом событием error, где оно есть) — открываем его заново
+  ctx.addEventListener?.('error', scheduleTabAudioReopen);
   return g;
 }
+
+// ---------- звук табов после смены устройства ----------
+// Табы звучат через устройство Windows по умолчанию. Если оно сменилось (уснули беспроводные наушники, выбрали другой
+// выход), Chromium может остаться на старом, уже пропавшем выходе: курсор идёт, а звука нет до перезапуска.
+// Поэтому на каждое изменение списка устройств выход переоткрывается: сначала «без устройства», потом снова
+// «по умолчанию» (setSinkId('') при уже выбранном «по умолчанию» ничего бы не сделал). Щелчок — только в момент смены.
+let reopening = null;
+export function reopenTabAudio() {
+  reopening ??= (async () => {
+    for (const ctx of [...graphs.keys()]) {
+      if (ctx.state === 'closed') {
+        graphs.delete(ctx);
+        continue;
+      }
+      if (typeof ctx.setSinkId !== 'function') continue;
+      const wasRunning = ctx.state === 'running';
+      try {
+        await ctx.setSinkId({ type: 'none' });
+      } catch {}
+      try {
+        await ctx.setSinkId(''); // и на случай ошибки выше: не оставить табы «без устройства»
+      } catch {}
+      // после смены выхода контекст остаётся на паузе и сам не просыпается — табы замерли бы посреди песни
+      if (wasRunning && ctx.state !== 'running') {
+        try {
+          await ctx.resume();
+        } catch {}
+      }
+    }
+  })().finally(() => (reopening = null));
+  return reopening;
+}
+
+// события о смене устройств приходят пачкой — переоткрываем один раз, когда они утихнут
+let reopenTimer = 0;
+export function scheduleTabAudioReopen(ms = 600) {
+  clearTimeout(reopenTimer);
+  reopenTimer = setTimeout(reopenTabAudio, ms);
+}
+navigator.mediaDevices?.addEventListener?.('devicechange', () => scheduleTabAudioReopen());
 
 function apply(g, now = false) {
   // 40 % (по умолчанию) — хвост примерно на 17 дБ тише звука: слышно, но не тонет; 100 % — «большой зал»

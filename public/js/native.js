@@ -22,6 +22,7 @@ class NativeEngine {
       library: new Set(),
       vst3: new Set(),
       vst3Error: new Set(),
+      crashLogCopied: new Set(),
     };
     this.tracker = new NoteTracker((type, data) => this.emit(type, data));
     this.frame = { rms: 0, level: 0, freq: null, midi: null, clarity: 0, note: null, active: false };
@@ -53,6 +54,16 @@ class NativeEngine {
 
   post(msg) {
     bridge.postMessage(msg);
+  }
+
+  /** Ошибка интерфейса — в журнал программы crash.log. */
+  logError(text) {
+    this.post({ t: 'log', kind: 'js', text: String(text).slice(0, 4000) });
+  }
+
+  /** Журнал ошибок — в буфер обмена (копирует сама программа); ответ — событие crashLogCopied (true/false). */
+  copyCrashLog() {
+    this.post({ t: 'copyCrashLog' });
   }
 
   on(type, fn) {
@@ -139,6 +150,9 @@ class NativeEngine {
         break;
       case 'vst3Error':
         this.emit('vst3Error', m);
+        break;
+      case 'crashLogCopied':
+        this.emit('crashLogCopied', !!m.ok);
         break;
       case 't3k':
         if (m.stage === 'status') this.t3k = { hasKey: !!m.hasKey };

@@ -19,6 +19,19 @@ import { createWalls } from './games/walls.js';
 const $ = (id) => document.getElementById(id);
 document.documentElement.classList.toggle('is-native', isNative);
 
+// ошибки интерфейса — в журнал программы crash.log (не больше 20 за запуск), чтобы к отчёту об ошибке было что приложить
+if (isNative) {
+  let logged = 0;
+  const logError = (text) => {
+    if (/ResizeObserver loop/.test(text) || logged++ >= 20) return; // безобидное предупреждение браузера
+    engine.logError(text);
+  };
+  window.addEventListener('error', (e) =>
+    logError(`${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}${e.error?.stack ? '\n' + e.error.stack : ''}`));
+  window.addEventListener('unhandledrejection', (e) =>
+    logError('unhandled rejection: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason)));
+}
+
 // цепочка блоков; при первом запуске — стартовая цепочка из встроенных блоков (звучит сразу)
 const chain = createChain(engine, store, START_CHAIN);
 const deps = { engine, store, chain };
@@ -94,6 +107,16 @@ $('supportBtn').addEventListener('click', () => setSupport(supportModal.hidden))
 $('supportClose').addEventListener('click', () => setSupport(false));
 supportModal.addEventListener('pointerdown', (e) => e.target === supportModal && setSupport(false));
 document.addEventListener('keydown', (e) => e.key === 'Escape' && !supportModal.hidden && setSupport(false));
+// журнал ошибок копирует сама программа: текст может быть длинным, а буфер обмена браузера просит разрешения
+if (isNative) {
+  const logBtn = $('copyLog');
+  logBtn.addEventListener('click', () => engine.copyCrashLog());
+  engine.on('crashLogCopied', (ok) => {
+    logBtn.textContent = ok ? 'Copied' : 'No errors logged';
+    clearTimeout(logBtn.resetTimer);
+    logBtn.resetTimer = setTimeout(() => (logBtn.textContent = 'Copy the error log'), 2400);
+  });
+}
 supportModal.addEventListener('click', async (e) => {
   const link = e.target.closest('[data-link]');
   if (link) {
