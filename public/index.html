@@ -20,9 +20,7 @@
 
     <nav class="areas" aria-label="App sections">
       <button class="area" data-area="play" title="Play (Ctrl+1)">Play</button>
-      <button class="area" data-area="practice" title="Practice (Ctrl+2)">Practice</button>
-      <button class="area" data-area="tabs" title="Tabs (Ctrl+3)">Tabs</button>
-      <button class="area" data-area="games" title="Games (Ctrl+4)">Games</button>
+      <button class="area" data-area="tabs" title="Tabs (Ctrl+2)">Tabs</button>
     </nav>
 
     <div class="input">
@@ -88,26 +86,8 @@
     </div>
     <div class="notice notice-error" id="error" hidden></div>
 
-    <nav class="ex-switch" id="practiceNav" aria-label="Practice exercises" hidden>
-      <button data-ex="notes" title="Notes: find notes on the fretboard (1)"><b>Notes</b><small>find notes on the fretboard</small></button>
-      <button data-ex="scales" title="Scales: positions and speed with a timer (2)"><b>Scales</b><small>positions and speed with a timer</small></button>
-      <button data-ex="chords" title="Chords: clean, fast chord changes (3)"><b>Chords</b><small>clean, fast chord changes</small></button>
-    </nav>
-
-    <nav class="ex-switch" id="gamesNav" aria-label="Games" hidden>
-      <button data-ex="rain" title="Fret Rain: burst the drops on their frets (1)"><b>Fret Rain</b><small>burst the drops on their frets</small></button>
-      <button data-ex="glide" title="Glide: steer with your volume (2)"><b>Glide</b><small>steer with your volume</small></button>
-      <button data-ex="walls" title="Chord Wall: break walls with chords (3)"><b>Chord Wall</b><small>break walls with chords</small></button>
-    </nav>
-
     <section class="view" id="view-play" hidden></section>
-    <section class="view" id="view-notes" role="tabpanel" hidden></section>
-    <section class="view" id="view-scales" role="tabpanel" hidden></section>
-    <section class="view" id="view-chords" role="tabpanel" hidden></section>
     <section class="view" id="view-tabs" role="tabpanel" hidden></section>
-    <section class="view" id="view-rain" role="tabpanel" hidden></section>
-    <section class="view" id="view-glide" role="tabpanel" hidden></section>
-    <section class="view" id="view-walls" role="tabpanel" hidden></section>
   </main>
 
   <!-- в браузере здесь мониторинг гитары; в приложении панели нет: громкость гитары — в микшере мастера, метроном — в шапке -->
@@ -172,7 +152,7 @@
         <section>
           <h3>Everywhere</h3>
           <dl>
-            <dt class="native-only"><kbd>Ctrl</kbd>+<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></dt><dd class="native-only">Play, Practice, Tabs, Games</dd>
+            <dt class="native-only"><kbd>Ctrl</kbd>+<kbd>1</kbd> <kbd>2</kbd></dt><dd class="native-only">Play, Tabs</dd>
             <dt><kbd>T</kbd></dt><dd>Tuner</dd>
             <dt><kbd>0</kbd></dt><dd>Mute all sound / back on</dd>
             <dt><kbd>M</kbd></dt><dd>Metronome on / off</dd>
@@ -188,16 +168,6 @@
             <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Previous / next slot</dd>
             <dt><kbd>Delete</kbd></dt><dd>Remove the selected slot</dd>
             <dt><kbd>Enter</kbd></dt><dd>Add the effect picked in the browser</dd>
-          </dl>
-          <h3>Practice</h3>
-          <dl>
-            <dt><kbd>Space</kbd></dt><dd>Start / stop</dd>
-            <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Notes, Scales, Chords</dd>
-          </dl>
-          <h3>Games</h3>
-          <dl>
-            <dt><kbd>Space</kbd></dt><dd>Start / stop</dd>
-            <dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></dt><dd>Fret Rain, Glide, Chord Wall</dd>
           </dl>
         </section>
         <section>

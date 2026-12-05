@@ -29,15 +29,13 @@ shows what you hit and what you missed, on the tab or on a Rocksmith-style 3D no
   fretboard.
 - 👂 **It actually listens.** *Play along* marks every hit and miss. *Wait for me* stops until you play the right note.
   No more faking your way through the hard bars.
-- 🎯 **Skills, not just songs.** Find notes on the fretboard, run scales against the clock, drill chord changes, or
-  play arcade games you control with your guitar. No buttons to press, just play.
 - 🆓 **Free. For real.** No subscription, no ads, no account needed to play. Open source.
 
 ![Highway: play a tab like a game, Rocksmith-style](docs/screenshots/highway.gif)
 
-| Your guitar through real amps and pedals | Scales and chords that listen |
+| Your guitar through real amps and pedals | Tabs that listen |
 | --- | --- |
-| ![Play](docs/screenshots/play.png) | ![Practice](docs/screenshots/practice.png) |
+| ![Play](docs/screenshots/play.png) | ![Tabs](docs/screenshots/tabs.png) |
 
 ## What you need
 
@@ -46,7 +44,7 @@ shows what you hit and what you missed, on the tab or on a Rocksmith-style 3D no
   Steinberg UR, M-Audio, PreSonus… any will do). Install its driver from the maker's website.
 - Headphones or speakers.
 
-No interface yet? You can still try tabs and practice with your computer's sound card or a USB headset and a free
+No interface yet? You can still try tabs with your computer's sound card or a USB headset and a free
 driver: [FlexASIO](https://github.com/dechamps/FlexASIO) or [ASIO4ALL](https://asio4all.org/).
 
 ## Get started
@@ -69,7 +67,7 @@ To play your guitar through it, yes: a guitar needs a proper instrument input, a
 To look around and practice without a guitar, no (see [What you need](#what-you-need)).
 
 **Can I use it without a guitar?**
-Yes. Tabs play back on their own, and in the exercises you can click the fretboard instead of playing.
+Yes. Tabs play back on their own, and you can click the fretboard instead of playing.
 
 **What are NAM and TONE3000?**
 NAM (Neural Amp Modeler) is a free, open technology that copies the sound of a real amp or pedal with a neural
@@ -78,7 +76,7 @@ chain with cabs and effects.
 
 **How is it different from the NAM plugin?**
 The official NAM plugin loads one capture and a cab, mostly inside a DAW. Poly Amp is a standalone app for playing and
-practicing: a whole chain of captures and effects, the TONE3000 catalog built in, plus tabs and exercises.
+practicing: a whole chain of captures and effects, the TONE3000 catalog built in, plus tabs.
 
 **Is the latency OK?**
 With an audio interface, a few milliseconds round trip, which you won't notice. Universal drivers (FlexASIO,
@@ -115,22 +113,10 @@ middle (top to bottom: IN, the chain, OUT) and the selected slot's window with i
   to add one.
 - **Bypass** (or **B**) turns the whole chain off so you can compare with the dry guitar.
 
-### Practice, Games and Tabs
+### Tabs
 
-The sections sit in one row at the top: **Play · Practice · Tabs · Games**. Practice and Games open on the exercise or
-game you had last.
+The sections sit in one row at the top: **Play · Tabs**.
 
-- **Practice** has three exercises: **Notes** (find the note on the given string, 20 per round), **Scales**
-  (pentatonics, blues, major, minor and a chromatic exercise, with tab and a timer) and **Chords** (14 open chords and
-  progressions, timed changes).
-- **Games** are arcade rounds you play with the guitar itself, three lives each, with levels that speed up and a
-  best score:
-  - **Fret Rain**: drops fall onto the frets, their color is the string; play the note to burst a drop before it lands.
-    Pick the strings and frets, and whether drops show fret numbers or note names.
-  - **Glide**: the glider's height is how loud you play. Dig in to climb, play softer to dive, let a note ring to hold
-    the height and fly through the gates. One hard strum before the start sets your range.
-  - **Chord Wall**: walls with chords roll toward you; strum the chord to break the front wall. Choose the chords and
-    whether the shapes are shown.
 - **Tabs** opens Guitar Pro (.gp, .gpx, .gp5, .gp4, .gp3) and MusicXML files with **Open**, drag and drop, or the
   **Library**: choose a folder and every tab file in it and its subfolders appears, searchable, with clean song names
   and artists taken from file and folder names. Sort it by folder, title, artist, recently added or recently opened;
@@ -180,8 +166,7 @@ game you had last.
   (a free account works); then press their download button and choose **Guitar Pro**. The file lands in your library
   folder (subfolder `Songsterr`, always first in the library), opens and is marked *new*.
 
-Without a guitar you can click the fretboard: the built-in synth plays the note and the app “hears” it. In the games,
-click the fretboard (Fret Rain), hold the mouse button (Glide) or click a wall (Chord Wall).
+Without a guitar you can click the fretboard: the built-in synth plays the note and the app “hears” it.
 
 ### Volume
 
@@ -191,8 +176,8 @@ meter under it shows the output level, ▾ opens the mix (Master, Guitar, Metron
 ### Keyboard shortcuts
 
 Press **F1** (or the keyboard button at the top) for the full list. The main ones: **Space** play / pause,
-**Ctrl+1 / 2 / 3 / 4** switch between Play, Practice, Tabs and Games, **T** tuner, **M** metronome, **− / +** slower /
-faster, **0** mute all sound. In Practice and Games, **Space** starts and stops and **1 / 2 / 3** pick the exercise or game.
+**Ctrl+1 / 2** switch between Play and Tabs, **T** tuner, **M** metronome, **− / +** slower /
+faster, **0** mute all sound.
 In Tabs: **← / →** a bar back / forward, **Home** back to start, **L** loop, **1 / 2 / 3** Listen, Play along,
 Wait for me. On Play: **B** bypass, **↑ / ↓** previous / next slot, **Delete** removes the selected slot. Shortcuts
 work with any keyboard layout.
@@ -254,7 +239,7 @@ build.bat
 (`native\vst3host\build.bat`) once, then publishes a self-contained app into `dist`. Run `dist\PolyAmp.exe`, or zip `dist` to share it. If you cloned without
 `--recursive`, run `git submodule update --init --recursive` first.
 
-There's also a **web version** of the UI for trying the exercises without installing anything: `npm start` (or
+There's also a **web version** of the UI for trying tabs without installing anything: `npm start` (or
 `start.bat`), then open <http://localhost:5173>. It has no effects chain and noticeable latency, because browsers
 can't do better.
 
@@ -294,8 +279,7 @@ native/                 the app: .NET 10, WinForms + WebView2, NAudio ASIO
   vst3host/             C wrapper around the VST3 SDK hosting classes and its build script
   third_party/          NeuralAmpModelerCore (with Eigen) and the VST3 SDK (git submodules)
 public/                 the UI (HTML/CSS/JS, no build step), shared by the app and the web version
-  js/modes/             Play (rig.js), exercises, tabs (tabs.js), the tab library (tablib.js) and Highway (highway.js)
-  js/games/             the Games tab: Fret Rain, Glide, Chord Wall and their shared shell
+  js/modes/             Play (rig.js), the tuner, tabs (tabs.js), the tab library (tablib.js) and Highway (highway.js)
   js/rig/               browser, channel slots, block window, TONE3000 tones (js/blocks.js: block types, starting chain)
   vendor/alphatab/      alphaTab with three small fixes (see PATCHES.md), notation font, sound bank
 licenses/               license texts of third-party components (copied into every build)

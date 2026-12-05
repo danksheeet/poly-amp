@@ -1,4 +1,4 @@
-// Оболочка приложения: разделы Play, Practice, Tabs и Games, тюнер, подключение звука, индикаторы, метроном.
+// Оболочка приложения: разделы Play и Tabs, тюнер, подключение звука, индикаторы, метроном.
 import { engine, isNative } from './engine.js';
 import { store } from './store.js';
 import { noteName, noteOctave } from './music.js';
@@ -8,13 +8,7 @@ import { createSettings } from './settings.js';
 import { createTone3000 } from './tone3000.js';
 import { createRig } from './modes/rig.js';
 import { createTuner } from './modes/tuner.js';
-import { createNotes } from './modes/notes.js';
-import { createScales } from './modes/scales.js';
-import { createChords } from './modes/chords.js';
 import { createTabs } from './modes/tabs.js';
-import { createRain } from './games/rain.js';
-import { createGlide } from './games/glide.js';
-import { createWalls } from './games/walls.js';
 
 const $ = (id) => document.getElementById(id);
 document.documentElement.classList.toggle('is-native', isNative);
@@ -37,52 +31,31 @@ const chain = createChain(engine, store, START_CHAIN);
 const deps = { engine, store, chain };
 deps.t3k = createTone3000($('t3k'), deps);
 
-// ---------- разделы: Play (цепочка звука), Practice (упражнения), Tabs, Games ----------
+// ---------- разделы: Play (цепочка звука) и Tabs ----------
 const views = {
   play: createRig($('view-play'), deps),
-  notes: createNotes($('view-notes'), deps),
-  scales: createScales($('view-scales'), deps),
-  chords: createChords($('view-chords'), deps),
   tabs: createTabs($('view-tabs'), deps),
-  rain: createRain($('view-rain'), deps),
-  glide: createGlide($('view-glide'), deps),
-  walls: createWalls($('view-walls'), deps),
 };
-const PRACTICE = ['notes', 'scales', 'chords']; // три упражнения на одной вкладке «Practice», между ними — переключатель
-const GAMES = ['rain', 'glide', 'walls']; // мини-игры на вкладке «Games», переключатель такой же
-const areaButtons = [...document.querySelectorAll('.area')]; // один ряд разделов: Play · Practice · Tabs · Games
-const exButtons = [...document.querySelectorAll('#practiceNav button, #gamesNav button')];
+const areaButtons = [...document.querySelectorAll('.area')]; // один ряд разделов: Play · Tabs
 let current = null;
 
 function show(id) {
-  if (!views[id]) id = isNative ? 'play' : 'notes';
+  if (!views[id]) id = isNative ? 'play' : 'tabs';
   current = id;
   document.documentElement.dataset.view = id; // по нему «Play» и табы растягиваются на всё окно
   // у табов свой клик метронома, нижней панели там нет — общий метроном не должен тикать невидимым
   if (id === 'tabs' && engine.metro.running) $('mToggle').click();
-  const isPractice = PRACTICE.includes(id);
-  const isGame = GAMES.includes(id);
-  const area = isPractice ? 'practice' : isGame ? 'games' : id;
-  for (const b of areaButtons) b.setAttribute('aria-pressed', b.dataset.area === area);
-  $('practiceNav').hidden = !isPractice;
-  $('gamesNav').hidden = !isGame;
-  for (const b of exButtons) b.setAttribute('aria-pressed', b.dataset.ex === id);
-  if (isPractice) store.set('practiceTab', id);
-  if (isGame) store.set('gamesTab', id);
-  // сначала выключаем остальные экраны, потом включаем нужный: так общий спектр для аккордов,
-  // который нужен и упражнению Chords, и игре Chord Wall, не выключится соседом
+  for (const b of areaButtons) b.setAttribute('aria-pressed', b.dataset.area === id);
+  // сначала выключаем остальные экраны, потом включаем нужный: общие ресурсы (спектр для аккордов) не выключатся соседом
   for (const k in views) {
     $('view-' + k).hidden = k !== id;
     if (k !== id) views[k].setActive(false);
   }
   views[id].setActive(true);
-  $('heard').classList.toggle('is-idle', id === 'chords' || id === 'tabs'); // у аккордов и табов свой индикатор
+  $('heard').classList.toggle('is-idle', id === 'tabs'); // у табов свой индикатор
   store.set('view', id);
 }
-// раздел открывается на том упражнении или игре, где остановились в прошлый раз
-const areaView = (a) => (a === 'practice' ? store.get('practiceTab', 'notes') : a === 'games' ? store.get('gamesTab', GAMES[0]) : a);
-for (const b of areaButtons) b.addEventListener('click', () => show(areaView(b.dataset.area)));
-for (const b of exButtons) b.addEventListener('click', () => show(b.dataset.ex));
+for (const b of areaButtons) b.addEventListener('click', () => show(b.dataset.area));
 
 // ---------- тюнер: открывается поверх любой области ----------
 const tuner = createTuner($('tunerBody'), deps);
@@ -336,13 +309,7 @@ function globalKey(k, e) {
       show('play');
       return true;
     case 'ctrl+2':
-      show(store.get('practiceTab', 'notes'));
-      return true;
-    case 'ctrl+3':
       show('tabs');
-      return true;
-    case 'ctrl+4':
-      show(store.get('gamesTab', GAMES[0]));
       return true;
     case 'ctrl+,':
       if (!settings) return false;
@@ -352,19 +319,6 @@ function globalKey(k, e) {
       if (!isNative) return false;
       if (!e.repeat) chain.setGlobal('out.mute', chain.global('out.mute') > 0.5 ? 0 : 1, 'key');
       return true;
-  }
-  const group = PRACTICE.includes(current) ? PRACTICE : GAMES.includes(current) ? GAMES : null;
-  if (group) {
-    if (k === 'space') {
-      const btn = $('view-' + current).querySelector('[data-ref="start"]');
-      if (!btn) return false;
-      if (!e.repeat) btn.click();
-      return true;
-    }
-    if (/^[1-9]$/.test(k) && group[k - 1]) {
-      show(group[k - 1]);
-      return true;
-    }
   }
   if (current === 'tabs') return false; // у табов свой клик метронома и своя скорость
   switch (k) {
@@ -612,6 +566,6 @@ setBpm(store.get('bpm', 90));
 setBeats(store.get('beats', 4));
 
 // ---------- старт ----------
-show(store.get('view', isNative ? 'play' : 'notes'));
+show(store.get('view', isNative ? 'play' : 'tabs'));
 
-window.lad = { engine, metro, chain, t3k: deps.t3k, rig: views.play, tabs: views.tabs, games: { rain: views.rain, glide: views.glide, walls: views.walls } }; // для отладки и самопроверки
+window.lad = { engine, metro, chain, t3k: deps.t3k, rig: views.play, tabs: views.tabs }; // для отладки и самопроверки
