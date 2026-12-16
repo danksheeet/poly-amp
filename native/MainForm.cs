@@ -28,8 +28,7 @@ internal sealed class MainForm : Form
     public MainForm(string[] args)
     {
         Text = "Poly Amp";
-        Icon = AppIcon.Get();
-        BackColor = Color.FromArgb(17, 18, 24); // фон тёмной темы — без белой вспышки при запуске
+        AppWindow.Apply(this);
 
         ClientSize = new Size(1320, 880);
         MinimumSize = new Size(980, 680);
@@ -72,18 +71,6 @@ internal sealed class MainForm : Form
             if (Hidden) cp.ExStyle |= 0x08000000 | 0x80; // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW: не забирает фокус, нет в Alt+Tab
             return cp;
         }
-    }
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        // заголовок окна — в цвет фона интерфейса, чтобы окно выглядело цельным (Windows 11)
-        int caption = 0x00181211, text = 0x00F5EEEC; // COLORREF: 0x00BBGGRR — #111218 и #ECEEF5
-        DwmSetWindowAttribute(Handle, 35, ref caption, sizeof(int));
-        DwmSetWindowAttribute(Handle, 36, ref text, sizeof(int));
     }
 
     protected override async void OnLoad(EventArgs e)

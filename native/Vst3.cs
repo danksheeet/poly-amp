@@ -437,12 +437,11 @@ internal sealed unsafe class PluginWindow : Form
     {
         this.block = block;
         Text = $"{(string.IsNullOrEmpty(block.PluginName) ? "Plugin" : block.PluginName)} — Poly Amp";
-        Icon = AppIcon.Get();
+        AppWindow.Apply(this);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterParent;
-        BackColor = Color.FromArgb(17, 18, 24);
         AutoScaleMode = AutoScaleMode.None;
         ClientSize = new Size(640, 400);
     }

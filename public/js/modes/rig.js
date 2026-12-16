@@ -1,7 +1,5 @@
-// Область «Play», как в DAW: слева браузер эффектов, тонов TONE3000 и плагинов VST3, посередине канал со слотами,
-// справа окно выбранного блока с его ручками. Цепочка любая: сколько угодно педалей, усилителей,
-// кабинетов и ревербераторов в любом порядке — встроенных, с TONE3000 или плагинами VST3.
-import { BLOCKS } from '../blocks.js';
+// Sound: каталог эффектов, редактор выбранного блока и цепочка сигнала.
+import { BLOCKS, START_CHAIN } from '../blocks.js';
 import { createBrowser } from '../rig/browser.js';
 import { createSlots } from '../rig/slots.js';
 import { createDetail } from '../rig/detail.js';
@@ -12,12 +10,6 @@ export function createRig(root, { engine, store, chain, t3k }) {
   const native = engine.isNative;
   root.innerHTML = `
     <div class="rig pl">
-      <div class="pl-top">
-        <div class="pl-title"><small>Play</small><b>Guitar channel</b></div>
-        <span class="pl-sp"></span>
-        <button class="rbtn pl-bypass" data-ref="bypass" aria-pressed="false" title="Turn off the whole chain and hear the dry guitar — to compare (B)">Bypass</button>
-        <div class="cpu" data-ref="meters" title="CPU load of audio processing">CPU <b data-ref="cpu">0</b>%</div>
-      </div>
       <div class="pl-body">
         <aside data-ref="browser" aria-label="Effects and tones"></aside>
         <section data-ref="channel" aria-label="Guitar channel"></section>
@@ -27,8 +19,7 @@ export function createRig(root, { engine, store, chain, t3k }) {
   const ref = {};
   for (const n of root.querySelectorAll('[data-ref]')) ref[n.dataset.ref] = n;
   const rigEl = root.querySelector('.rig');
-  ref.bypass.hidden = !native;
-  ref.meters.hidden = !native;
+
 
   const tones = createTones({ engine, chain, t3k });
 
@@ -36,11 +27,13 @@ export function createRig(root, { engine, store, chain, t3k }) {
   let selected = store.get('rig.selected', null);
   const getSelected = () => selected;
   function select(id) {
+    if ((id === 'in' || id === 'out') && detail.current === id) return;
     selected = id;
     store.set('rig.selected', id);
     slots.highlight();
     detail.render(id);
   }
+
   function selectDefault() {
     const bs = chain.blocks();
     const pick = bs.find((b) => b.type === 'amp' || b.type === 'polyamp' || b.standIn?.type === 'amp') || bs.find((b) => BLOCKS[b.type].file) || bs[0];
@@ -74,6 +67,13 @@ export function createRig(root, { engine, store, chain, t3k }) {
 
   const browser = createBrowser(ref.browser, { engine, store, t3k, onAdd: (p) => add(p) });
   const slots = createSlots(ref.channel, { chain, engine, getSelected, onSelect: select, onAdd: add });
+  slots.starter.hidden = chain.blocks().length > 0;
+  slots.starter.onclick = () => {
+    if (chain.blocks().length) return;
+    chain.replaceAll(START_CHAIN);
+    selectDefault();
+  };
+
   const detail = createDetail(ref.detail, {
     chain, engine, store, t3k, tones,
     onSelect: select,
@@ -90,6 +90,7 @@ export function createRig(root, { engine, store, chain, t3k }) {
       return;
     }
     if (what === 'size') return;
+    if (what === 'structure') slots.starter.hidden = chain.blocks().length > 0;
     slots.render();
     if (what === 'structure' && d.added) select(d.added);
     else if (what === 'structure' && selected !== 'in' && selected !== 'out' && !chain.get(selected)) selectDefault();
@@ -150,23 +151,18 @@ export function createRig(root, { engine, store, chain, t3k }) {
     if (bypass === on) return;
     bypass = on;
     if (native) engine.setBypass(on);
-    ref.bypass.setAttribute('aria-pressed', on);
+    slots.bypass.setAttribute('aria-pressed', on);
     rigEl.classList.toggle('is-bypass', on);
   }
-  ref.bypass.addEventListener('click', () => setBypass(!bypass));
+  slots.bypass.addEventListener('click', () => setBypass(!bypass));
 
   // ---------- индикаторы ----------
-  const hold = { inPk: 0, outPk: 0 };
   let off = null;
-  let lastCpu = -1;
   function onFrame() {
     const m = engine.meters;
     if (!m) return;
-    hold.inPk = Math.max(m.inPk, hold.inPk * 0.86);
-    hold.outPk = Math.max(m.outPk, hold.outPk * 0.86);
-    slots.setMeters(hold.inPk, hold.outPk);
-    const cpu = Math.round(m.cpu * 100);
-    if (cpu !== lastCpu) ref.cpu.textContent = lastCpu = cpu;
+    slots.setMeters(m.inPk, m.outPk);
+    detail.updatePeak(m);
   }
 
   // ---------- старт ----------
@@ -174,12 +170,19 @@ export function createRig(root, { engine, store, chain, t3k }) {
   else select(selected);
 
   return {
+    search() {
+      const input = ref.browser.querySelector('.pb-search input');
+      input.focus();
+      input.select();
+    },
+
     setActive(on) {
       if (on && !off && native) off = engine.on('frame', onFrame);
       if (!on && off) {
         off();
         off = null;
       }
+      if (on) slots.highlight();
       if (!on) {
         setBypass(false); // ушёл с экрана — в упражнениях и табах снова звучит обработанная гитара
         slots.closeMenu();

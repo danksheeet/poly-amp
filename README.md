@@ -1,188 +1,90 @@
 # Poly Amp
 
-### Guitar Pro tabs + real amp tones. One free app for practice.
+**Play guitar through your own effects chain while a Guitar Pro tab plays the rest of the band.** Poly Amp is a free, open-source Windows app with an amp simulator, a tab player and a 3D practice view.
 
-Grab songs from Songsterr or open your own Guitar Pro files, plug in your guitar and play along: your guitar sounds
-through captures of real amps and pedals while the rest of the band plays from the tab. Poly Amp hears every note and
-shows what you hit and what you missed, on the tab or on a Rocksmith-style 3D note highway.
+[![Download for Windows x64](https://img.shields.io/badge/Download-Windows%20x64-94daf8?style=for-the-badge&labelColor=191c1e)](https://github.com/danksheeet/poly-amp/releases/latest/download/PolyAmp-win-x64.zip)
+[![Build](https://github.com/danksheeet/poly-amp/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/danksheeet/poly-amp/actions/workflows/build.yml)
+[![License](https://img.shields.io/badge/License-MIT-94daf8)](LICENSE)
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-6a6cf0?style=for-the-badge)](../../releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-9c7bf6?style=for-the-badge)](LICENSE)
+![Highway shows the next string and fret alongside a 3D view of the built-in warm-up](docs/hero.png)
 
-![Your tabs + real amp tone in one window](docs/hero.png)
-
-**One window instead of four:** a tab player, an amp sim, a tuner and a metronome.
-
-## Why Poly Amp
-
-- 📥 **Songsterr tabs straight into your library.** Copy a song link on Songsterr and press **Ctrl+V** in Poly Amp.
-  Songsterr opens right in the app; hit their Guitar Pro download (a free account is enough) and the tab lands in your
-  library, ready to play. Got your own Guitar Pro files? Point the app at the folder.
-- 🔥 **Practice that sounds like playing.** Drilling a song through a thin clean tone gets old fast. Here your guitar
-  runs through neural captures of real amps and pedals ([NAM](https://www.neuralampmodeler.com)), with thousands of
-  free ones on [TONE3000](https://www.tone3000.com), plus built-in amps, drives, cabs, delay and reverb. A ready
-  chain plays right away.
-- 🛣️ **A note highway, Rocksmith-style.** Press **H** on any tab: the notes fly at a 3D fretboard and you play each one
-  as it lands, with slides, bends and chords drawn the way you play them. **Auto** difficulty starts every part of the
-  song easy and adds notes as you nail it.
-- 🎼 **Learn it your way.** Slow a song down, loop the hard part, count in, solo or mute any track, follow it on the
-  fretboard.
-- 👂 **It actually listens.** *Play along* marks every hit and miss. *Wait for me* stops until you play the right note.
-  No more faking your way through the hard bars.
-- 🆓 **Free. For real.** No subscription, no ads, no account needed to play. Open source.
-
-![Highway: play a tab like a game, Rocksmith-style](docs/screenshots/highway.gif)
-
-| Your guitar through real amps and pedals | Tabs that listen |
-| --- | --- |
-| ![Play](docs/screenshots/play.png) | ![Tabs](docs/screenshots/tabs.png) |
-
-## What you need
-
-- A **Windows 10 or 11** PC (64-bit).
-- A guitar and an **audio interface**: a small USB box with a guitar input (Focusrite Scarlett, Behringer UMC,
-  Steinberg UR, M-Audio, PreSonus… any will do). Install its driver from the maker's website.
-- Headphones or speakers.
-
-No interface yet? You can still try tabs with your computer's sound card or a USB headset and a free
-driver: [FlexASIO](https://github.com/dechamps/FlexASIO) or [ASIO4ALL](https://asio4all.org/).
+[Get started](#get-started) · [Sound](#sound-and-effects) · [Tabs](#tabs) · [Highway](#highway) · [Shortcuts](#keyboard-shortcuts) · [Build from source](#building-from-source)
 
 ## Get started
 
-1. Download **`PolyAmp-win-x64.zip`** from [Releases](../../releases/latest), unzip it anywhere and run
-   **`PolyAmp.exe`**. There is no installer and nothing else to install.
-2. If you have one audio interface, the app connects to it by itself. Otherwise **Audio settings** opens (the status
-   button at the top right): pick your interface and the input your guitar is plugged into. On the interface, turn on
-   **Inst** (Hi-Z) and turn off **Direct Monitor**.
-3. Play: a basic chain is already set up. Drag effects and amps from the browser on the left into the channel to
-   build your own.
+1. On **Windows 10 or 11 x64**, [download the latest ZIP](https://github.com/danksheeet/poly-amp/releases/latest), extract the whole folder and run **PolyAmp.exe**. Keep `lib`, `ui` and `licenses` beside the executable. The build is unsigned. The app uses the Microsoft Edge WebView2 Runtime.
+2. **Try it without a guitar.** Open **Tabs → Example exercise** and press **Space** to hear the built-in warm-up. Press **H** for Highway. You can also open a Guitar Pro or MusicXML file.
+3. **Plug in a guitar.** Install your audio interface's ASIO driver, connect the guitar to its instrument input and turn on **Inst / Hi-Z**. Turn off **Direct Monitor** to hear just the processed sound. Plug headphones or speakers into the interface.
+4. Press **Ctrl+,** to choose the driver and input if Poly Amp hasn't connected automatically. Select **Sound** and try the starter chain. Use **T** to tune up.
+5. Set your interface as the Windows default output if you want to hear the tab and guitar through the same headphones. Tab playback uses Windows audio. Your guitar and the standalone metronome use ASIO.
 
-## FAQ
+You can play local files without an account. Songsterr and TONE3000 have their own sign-in requirements. If your interface has no dedicated ASIO driver, you can try [FlexASIO](https://github.com/dechamps/FlexASIO) or [ASIO4ALL](https://asio4all.org/).
 
-**Is it really free?**
-Yes. Poly Amp is open source under the MIT license. There's no paid version and no ads.
+## Sound and effects
 
-**Do I need an audio interface?**
-To play your guitar through it, yes: a guitar needs a proper instrument input, and inexpensive interfaces work fine.
-To look around and practice without a guitar, no (see [What you need](#what-you-need)).
+![The Sound view with the effects browser, guitar chain and Poly Amp controls](docs/screenshots/play.png)
 
-**Can I use it without a guitar?**
-Yes. Tabs play back on their own, and you can click the fretboard instead of playing.
+Read the **Guitar** column from **IN** to **OUT**. Drag an effect from **Effects** into the chain, or click **+** to insert it after the selected slot. Drag slots to reorder them. Click a blue dot to switch an effect off, or press **B** to compare the whole chain with the dry guitar.
 
-**What are NAM and TONE3000?**
-NAM (Neural Amp Modeler) is a free, open technology that copies the sound of a real amp or pedal with a neural
-network. TONE3000 is a website where players share thousands of these captures for free. Poly Amp plays them in a full
-chain with cabs and effects.
+Select a slot to edit it on the right. The built-in amp has **Clean**, **Crunch** and **Lead** channels. Drag a fader, use the arrow keys for small adjustments or click the value to type it. Double-click the fader to reset it.
 
-**How is it different from the NAM plugin?**
-The official NAM plugin loads one capture and a cab, mostly inside a DAW. Poly Amp is a standalone app for playing and
-practicing: a whole chain of captures and effects, the TONE3000 catalog built in, plus tabs.
+- **VST3 plugins** · Choose **Find my plugins** to scan `C:\Program Files\Common Files\VST3`. Double-click a plugin slot to reopen its editor. Poly Amp remembers plugin settings.
+- **Amp and pedal captures** · Load a local `.nam` model or browse [TONE3000](#tone3000). Use **Lite** on supported A2 models to reduce processing time.
+- **Cabinets and spaces** · Load a `.wav` impulse response. When an amp capture already includes a cabinet, Poly Amp switches off separate cabinets after it.
+- **Levels** · Select **IN** or **OUT** to see recent peaks in dBFS and adjust gain or output level. The speaker button mutes the master. The arrow beside it opens the mixer for guitar, metronome and tabs.
 
-**Is the latency OK?**
-With an audio interface, a few milliseconds round trip, which you won't notice. Universal drivers (FlexASIO,
-ASIO4ALL) add more.
+### Which effect is using the most CPU?
 
-**Windows says "Windows protected your PC". Is it safe?**
-The app isn't code-signed yet, so Windows warns about every new download from an unknown publisher. Click
-**More info → Run anyway**. Release builds are made by GitHub Actions straight from this source code.
+Click the audio readout beside the mixer. **Audio CPU** ranks effects by their share of the time available for each audio buffer. Slot numbers match the Guitar column. Hover over a row to see its processing time in milliseconds. **Mix & audio I/O** covers the remaining work in the callback.
 
-**Mac or Linux?**
-Not yet: the app is built on Windows audio drivers (ASIO) and WebView2.
+At 48 kHz, a 128-sample buffer gives the engine about 2.67 ms. A reading of 50% means processing takes roughly 1.33 ms per buffer. This measures the audio thread's deadline. Windows Task Manager measures overall CPU use. Open **Audio settings** at the bottom of the panel to change your setup.
 
-## Using Poly Amp
+## Tabs
 
-### Play: the effects chain
+![Wait for me on the built-in exercise, with the next note marked on the score and fretboard](docs/screenshots/tabs.png)
 
-The screen is laid out like a DAW mixer: the **browser** on the left, the **guitar channel** with insert slots in the
-middle (top to bottom: IN, the chain, OUT) and the selected slot's window with its knobs on the right.
+Open a Guitar Pro (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`) or MusicXML file, drag it into the window or choose a folder in **Library**. Search by song, band or album. Star songs to keep them in **Favorites**. Deleting a library song moves its files to the Windows Recycle Bin.
 
-- **Browser**: built-in effects, your **VST3 plugins** and **TONE3000 Cloud** (the tones you've downloaded plus
-  **Browse the catalog…** for amps, pedals, cabs and spaces). Search filters everything. Drag a row into a slot, or
-  double-click it (Enter, “+”) to add it after the selected slot.
-- **VST3 plugins**: press **Find my plugins** once; the app lists the VST3 effects installed in
-  `C:\Program Files\Common Files\VST3` (instruments are skipped) and picks up new ones by itself afterwards, or on
-  **Rescan plugins**. A plugin opens in its own window when you add it; reopen it with **Open plugin window** or a
-  double-click on its slot. Its settings are saved automatically and come back next time. Plugins without their own
-  info file are probed in a separate process, so a broken plugin can't crash the app while scanning.
-- **Channel**: drag slots to reorder, the LED turns a block on and off, a click on an empty slot opens the add menu.
-  The chain can be as long as you like. **IN and OUT** are global levels: input gain, output level and mute.
-- In a TONE3000 block, **TONE3000** opens their catalog in an app window, **File…** loads your own `.nam` or `.wav`,
-  and the list shows the tones you've already downloaded. NAM A1, A2 and LSTM models, cab and room impulse responses
-  are supported; A2 models have a **Full / Lite** switch (Lite is lighter on the CPU).
-- If an amp capture includes a cab, separate cabs after it switch off automatically; an amp without a cab gets a hint
-  to add one.
-- **Bypass** (or **B**) turns the whole chain off so you can compare with the dry guitar.
+To import from **Songsterr**, choose **Add from Songsterr** or paste a song link with **Ctrl+V** in Tabs. Sign in to Songsterr and use its Guitar Pro download option. Poly Amp saves the file under **Songsterr** in your library.
 
-### Tabs
+| Mode | What happens |
+| --- | --- |
+| **Listen** | Hear the arrangement and follow the score. |
+| **Play along** | Your part is muted while the band plays. The score marks hits and misses. |
+| **Wait for me** | The cursor waits for the next note or chord. Press **F** to see the fretboard and click a string to try a note. |
 
-The sections sit in one row at the top: **Play · Tabs**.
+Select a track to follow its part. Click its headphones to solo it, or **Ctrl+click** to include another track. Open **Mixer** for individual volume, mute and solo controls. Slow a passage to 25%, select bars to loop and enable a count-in when you need a lead-in.
 
-- **Tabs** opens Guitar Pro (.gp, .gpx, .gp5, .gp4, .gp3) and MusicXML files with **Open**, drag and drop, or the
-  **Library**: choose a folder and every tab file in it and its subfolders appears, searchable, with clean song names
-  and artists taken from file and folder names. Sort it by folder, title, artist, recently added or recently opened;
-  **Recent** at the top keeps the last songs you opened. To remove a song, hover it and press the trash button (or
-  **Delete**): its files go to the Windows Recycle Bin. The app only touches tab files and PDFs there. **Tracks** sets which track to show and play plus volume, mute and solo for each track;
-  the indicators light up on every note a track plays. The player has speed (25–125 %), loop (select bars with the
-  mouse), metronome click, count-in, reverb, zoom and a fretboard view. Modes: *Listen*, *Play along* (your track is muted,
-  hits and misses are marked) and *Wait for me*. Tab audio goes to the Windows default output device.
-- **Highway** (**H**) shows the chosen track as a note highway in 3D. The neck stands across the bottom of the screen,
-  thick string on top, and the camera looks at it from above and a little from the player's side. The road runs from
-  the neck's top edge into the distance, one lane per fret, and shows the next two seconds: the notes move fast and
-  stay well apart.
-  - **Notes.** Each note is a small 3D brick in its string's color with a thin stem down to its lane and the fret
-    number at the foot of the stem, so you read the road rather than every brick. It rides down the lane at its
-    string's height and reaches the string just as you play it; the fret lights up in the ruler under the neck and two
-    glowing posts mark it. An open string is a thin glowing line across the hand position.
-  - **Hand position.** The fret numbers under the neck glow yellow where your hand sits, worked out for the whole
-    song in advance; the road itself carries no range lines, so it stays clean. A short position change merges into
-    its neighbour when both fit in six frets, so the hand doesn't jump back and forth.
-  - **Camera.** It zooms with the notes: in close (13 frets) when they stay in a small area, out (up to 22) when
-    they spread across the neck. Your hand sits on the left of the frame and the neck toward the body on the right,
-    so the road comes at the notes at an angle, the way you see your own guitar. It moves only when the notes leave
-    the frame, and it heads for a new place as soon as its notes appear on the road, so a jump from the middle of
-    the neck to the first fret is in view in time.
-  - **Techniques.** A long note has a ribbon as wide as the brick: a slide bends it toward the target fret, vibrato
-    makes it wave and tremolo makes it jagged. Other marks:
-    - hammer-on ▼ and pull-off ▲ above the brick, bend chevrons (two for a step and a half or more, an outline for a
-      half step), T for tapping;
-    - a ring for a harmonic (gold for a pinch harmonic), a glow for an accent, a line under the brick for a palm mute;
-    - muted notes are dark bricks with a cross. They show from Hard up and aren't scored.
-  - **Chords.** A chord gets a glass frame as wide as its notes (across the hand position if an open string rings),
-    with its name above it and in large letters at the left. A repeated chord is the lower half of an empty frame, and
-    two rails on the road show how long to hold it. Finger numbers show near the neck when the file has them.
-  - **Levels.** **Easy · Medium · Hard · Full** sets how many notes the highway shows: Easy keeps about one note per
-    beat and the lowest note of each chord, Medium adds eighths and two-note chords, Hard adds sixteenths and
-    three-note chords, and Full is the whole part. **Auto** gives every part of the song its own level: each starts
-    on Easy, goes up after you play it with 90 % or more and down below 50 %, and is remembered for the song and
-    track. Play along and Wait for me only wait for the notes you can see.
-  - **Progress.** The song is split into parts (from the file's section markers, or eight bars each). When you
-    finish a part its accuracy shows over the road, and at the end
-    of the song a summary lists every part. In a loop, notes you missed on the last pass carry a red **!**.
-  - It works with all three modes: hits burst, misses turn gray, and in *Wait for me* the highway stops at the note.
-    Speed, loop and count-in work as usual, and the library folds away while the highway is on.
-- **Songsterr**: press **Add from Songsterr** at the top of the library and paste a song link or type a band or song,
-  or just copy a song link on [Songsterr](https://www.songsterr.com) and press **Ctrl+V** on the Tabs screen.
-  Songsterr opens in an app window. It asks you to sign in once
-  (a free account works); then press their download button and choose **Guitar Pro**. The file lands in your library
-  folder (subfolder `Songsterr`, always first in the library), opens and is marked *new*.
+## Highway
 
-Without a guitar you can click the fretboard: the built-in synth plays the note and the app “hears” it.
+![Highway setup with part, play style, note density and a bar map](docs/screenshots/highway.png)
 
-### Volume
+Open a song in Tabs and press **H**. Choose your part, play style and note density. Press **Start**.
 
-**Master** at the top of the window sets the volume of everything the app plays: guitar, metronome and tabs. The
-meter under it shows the output level, ▾ opens the mix (Master, Guitar, Metronome, Tabs), and **0** mutes everything.
+- **Find the note.** The left panel shows the string and fret or chord shape. Zero means an open string. In **Wait for me**, use **Hear note** for a reference or **S** to skip.
+- **Play in time.** In **Listen** and **Play along**, follow the three-beat count-in. Play as the notes reach the strings. Enable **Guide guitar** to hear your part. Timing feedback includes device latency.
+- **Repeat a phrase.** Click the bar strip to seek, drag to loop, or press **R** to select a phrase. In Play along, **+5% at 90%** raises the speed after a successful pass until you reach normal speed.
+- **Adjust the challenge.** Easy simplifies chords and rhythms. Medium and Hard add notes. Full shows the complete part. Adaptive adjusts the level by section. Open **Display** for string order, preview time, beat guides and visual delay.
+- **Review a run.** Pick a scored phrase to practise again. The weakest phrase is selected first. Press **H** to return to the score.
 
-### Keyboard shortcuts
+*Screenshots use the bundled warm-up and illustrative audio readings. Your device, latency and effect load will vary.*
 
-Press **F1** (or the keyboard button at the top) for the full list. The main ones: **Space** play / pause,
-**Ctrl+1 / 2** switch between Play and Tabs, **T** tuner, **M** metronome, **− / +** slower /
-faster, **0** mute all sound.
-In Tabs: **← / →** a bar back / forward, **Home** back to start, **L** loop, **1 / 2 / 3** Listen, Play along,
-Wait for me. On Play: **B** bypass, **↑ / ↓** previous / next slot, **Delete** removes the selected slot. Shortcuts
-work with any keyboard layout.
+## Keyboard shortcuts
 
-### TONE3000
+| Key | Action |
+| --- | --- |
+| **F1** | All shortcuts, also available from the keyboard icon |
+| **Ctrl+1 / Ctrl+2** | Sound / Tabs |
+| **Ctrl+,** | Audio settings |
+| **T / M / 0** | Tuner / standalone metronome / mute master |
+| **B** | Bypass the effects chain in Sound |
+| **↑ / ↓ / Delete** | Move between focused slots or remove the selected slot |
+| **Space / Home** | Play or pause / return to the start |
+| **1 / 2 / 3** | Listen / Play along / Wait for me in Tabs |
+| **F / L / H** | Fretboard / loop / Highway |
+| **R / S** | Repeat a phrase / skip a note in Highway |
+
+## TONE3000
 
 Poly Amp uses the [TONE3000 API](https://www.tone3000.com/api) with your own TONE3000 account: you sign in in the app
 window, and tones download to `Documents\Poly Amp\Tones`. Choosing tones from the catalog needs an app key
@@ -193,9 +95,7 @@ their creators and carry the licenses they chose. Powered by TONE3000.
 
 - **The driver won't open**: another program (a DAW, a browser tab) may be holding the interface; close it.
   Some drivers allow only one app at a time.
-- **Crackles**: raise the buffer in the driver panel (**Audio settings → Driver panel…**); 64–128 samples is
-  unnoticeable, ASIO4ALL usually needs 256–512. Two or three neural models at once also load the CPU, so switch A2
-  models to **Lite**.
+- **Crackles** · Check Audio CPU for expensive effects. Try **Lite** for A2 models or increase the buffer in **Audio settings → Driver panel…**.
 - **Sample rate**: on first launch the app sets 48 kHz if the interface supports it, because neural models are
   designed for 48 kHz (at other rates they sound slightly different and the app warns you). You can choose another rate
   in Audio settings.
@@ -279,7 +179,7 @@ native/                 the app: .NET 10, WinForms + WebView2, NAudio ASIO
   vst3host/             C wrapper around the VST3 SDK hosting classes and its build script
   third_party/          NeuralAmpModelerCore (with Eigen) and the VST3 SDK (git submodules)
 public/                 the UI (HTML/CSS/JS, no build step), shared by the app and the web version
-  js/modes/             Play (rig.js), the tuner, tabs (tabs.js), the tab library (tablib.js) and Highway (highway.js)
+  js/modes/             Sound (rig.js), the tuner, tabs (tabs.js), the tab library (tablib.js) and Highway (highway.js, lanes.js, road-map.js, session.js)
   js/rig/               browser, channel slots, block window, TONE3000 tones (js/blocks.js: block types, starting chain)
   vendor/alphatab/      alphaTab with three small fixes (see PATCHES.md), notation font, sound bank
 licenses/               license texts of third-party components (copied into every build)
@@ -296,8 +196,7 @@ Poly Amp is released under the [MIT License](LICENSE). It uses third-party compo
 core (MIT), Eigen (MPL 2.0), NAudio (MIT), WebView2 SDK, alphaTab (MPL 2.0), the Bravura font (OFL) and the Sonivox
 sound bank (Apache 2.0); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Not affiliated with Arobas Music (Guitar Pro), Steinberg, TONE3000, Songsterr or Ubisoft. Guitar Pro is a trademark of
+Not affiliated with Arobas Music (Guitar Pro), Steinberg, TONE3000, or Songsterr. Guitar Pro is a trademark of
 Arobas Music; Poly Amp only opens its file formats. VST is a registered trademark of Steinberg Media Technologies GmbH.
-Rocksmith is a trademark of Ubisoft Entertainment; it is named only to describe the style of the note highway, which is
-Poly Amp's own. Amp and pedal names in tone titles are trademarks of their owners and are used only to describe the
+Amp and pedal names in tone titles are trademarks of their owners and are used only to describe the
 captured gear.

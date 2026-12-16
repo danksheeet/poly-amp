@@ -1,6 +1,7 @@
 // Цепочка звука из произвольных блоков. Блок — педаль, усилитель, кабинет или эффект;
 // порядок и набор блоков задаёт интерфейс. Аудиопоток читает готовый массив блоков один раз на буфер,
 // поток интерфейса собирает новый массив и подменяет ссылку — без блокировок.
+using System.Diagnostics;
 using System.Numerics;
 
 namespace Lad;
@@ -9,6 +10,7 @@ internal abstract class Block
 {
     public string Id = "";
     public volatile bool On = true;
+    public volatile float MeanTicks;
     public abstract string Type { get; }
     /// <summary>Блок выдаёт стерео (пространственные эффекты). Остальные — моно.</summary>
     public virtual bool Stereo => false;
@@ -583,13 +585,13 @@ internal sealed class Chain
         smooth = 1f - MathF.Exp(-1f / (0.015f * fs));
         inGain = DspMath.Db(InGainDb);
         outGain = 0; // плавное включение без щелчка
-        foreach (Block b in Blocks) b.Prepare(fs, maxBlock);
+        foreach (Block b in Blocks) { b.MeanTicks = 0; b.Prepare(fs, maxBlock); }
     }
 
     public void SetBlocks(Block[] next) => Volatile.Write(ref blocks, next);
 
     /// <param name="input">моно-вход; на выходе в нём остаётся сигнал после входной громкости (для анализа)</param>
-    public void Process(Span<float> input, Span<float> outL, Span<float> outR)
+    public void Process(Span<float> input, Span<float> outL, Span<float> outR, float meterWeight = 0)
     {
         int n = input.Length;
         Span<float> l = bufL.AsSpan(0, n), r = bufR.AsSpan(0, n);
@@ -608,7 +610,8 @@ internal sealed class Chain
         {
             Block b = chain[k];
             b.Sync();
-            if (!b.On || bypass) continue;
+            if (!b.On || bypass) { b.MeanTicks = 0; continue; }
+            long start = meterWeight > 0 ? Stopwatch.GetTimestamp() : 0;
             if (b.Stereo)
             {
                 if (!stereo) l.CopyTo(r);
@@ -625,6 +628,8 @@ internal sealed class Chain
                 }
                 b.ProcessMono(l);
             }
+            if (meterWeight > 0)
+                b.MeanTicks += meterWeight * (Stopwatch.GetTimestamp() - start - b.MeanTicks);
         }
 
         float outTarget = Mute ? 0f : DspMath.Db(OutLevelDb);

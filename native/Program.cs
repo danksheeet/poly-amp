@@ -1,12 +1,21 @@
 using System.Runtime;
+using System.Runtime.InteropServices;
 
 namespace Lad;
 
 internal static class Program
 {
+    private const uint SemFailCriticalErrors = 0x0001, SemNoOpenFileErrorBox = 0x8000;
+    [DllImport("kernel32.dll")] private static extern uint GetErrorMode();
+    [DllImport("kernel32.dll")] private static extern uint SetErrorMode(uint mode);
+
     [STAThread]
     private static int Main(string[] args)
     {
+        // битый файл плагина не должен открывать системное окно Windows «Bad Image»:
+        // LoadLibrary просто вернёт ошибку, а что сказать пользователю, решает программа
+        SetErrorMode(GetErrorMode() | SemFailCriticalErrors | SemNoOpenFileErrorBox);
+
         // аудиоколбэк не должен ждать сборщика мусора
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
 
@@ -84,7 +93,26 @@ internal static class Errors
     }
 }
 
-/// <summary>Иконка приложения для окон (шестиугольник с волной — как логотип в шапке).</summary>
+/// <summary>Shared chrome for the main window, Songsterr and VST3 editors.</summary>
+internal static class AppWindow
+{
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+    public static void Apply(Form form)
+    {
+        form.Icon = AppIcon.Get();
+        form.BackColor = Color.FromArgb(16, 18, 20);
+        form.HandleCreated += (_, _) =>
+        {
+            // Windows 11 title bar. COLORREF stores the blue byte first.
+            int caption = 0x00141210, text = 0x00EFF3F3;
+            DwmSetWindowAttribute(form.Handle, 35, ref caption, sizeof(int));
+            DwmSetWindowAttribute(form.Handle, 36, ref text, sizeof(int));
+        };
+    }
+}
+
 internal static class AppIcon
 {
     private static Icon? icon;

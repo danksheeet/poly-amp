@@ -40,15 +40,14 @@ internal sealed class SongsterrWindow : Form
         this.startUrl = startUrl;
         this.saveDir = saveDir;
         Text = "Songsterr — download Guitar Pro into your library";
-        Icon = AppIcon.Get();
+        AppWindow.Apply(this);
         ClientSize = new Size(1240, 860);
         MinimumSize = new Size(760, 560);
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
-        BackColor = Color.FromArgb(17, 18, 24);
 
-        var bar = new Panel { Dock = DockStyle.Top, Height = 46, Padding = new Padding(18, 0, 18, 0), BackColor = Color.FromArgb(32, 33, 42) };
-        hint.ForeColor = Color.FromArgb(236, 238, 245);
+        var bar = new Panel { Dock = DockStyle.Top, Height = 46, Padding = new Padding(18, 0, 18, 0), BackColor = Color.FromArgb(27, 31, 28) };
+        hint.ForeColor = Color.FromArgb(246, 247, 239);
         hint.Font = new Font("Segoe UI", 10.5f);
         hint.Text = IdleHint;
         bar.Controls.Add(hint);

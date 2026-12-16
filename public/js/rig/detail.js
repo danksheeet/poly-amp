@@ -1,10 +1,11 @@
 // Окно выбранного слота справа, как окно плагина в DAW: что в блоке стоит, откуда это, ручки,
 // порядок и удаление. Для входа и выхода — общие уровни канала.
 import { BLOCKS, iconSvg } from '../blocks.js';
+import { signalFigure } from './figures.js';
 import { createKnob } from '../knob.js';
 import { describeBlock, GEAR, hasCab, baseName } from './info.js';
 
-const db = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' dB';
+const db = (v) => (Math.abs(v) < .05 ? '' : v > 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' dB';
 const ARCH = { 1: 'A1', 2: 'A2' };
 
 function el(tag, cls, text) {
@@ -57,10 +58,13 @@ export function createDetail(host, { chain, engine, store, t3k, tones, onSelect,
   function renderGlobal(kind) {
     knobs = {};
     const isIn = kind === 'in';
-    const nodes = [
-      head('#9aa3b5', isIn ? 'gate' : 'reverb', isIn ? 'Input' : 'Output',
-        isIn ? 'guitar level before the chain — raise it if the signal is quiet' : 'master level after the chain'),
-    ];
+    const panel = el('section', 'io-panel');
+    const heading = el('header', 'io-heading');
+    const title = el('div', 'io-title');
+    title.append(el('h3', '', isIn ? 'Input' : 'Output'),
+      el('span', '', isIn ? 'Guitar signal before effects' : 'Guitar signal after effects'));
+    heading.append(title);
+    panel.append(heading);
     const row = el('div', 'dt-knobs');
     const name = isIn ? 'in.gain' : 'out.level';
     const k = createKnob({
@@ -74,10 +78,43 @@ export function createDetail(host, { chain, engine, store, t3k, tones, onSelect,
       const muted = chain.global('out.mute') > 0.5;
       const m = button(muted ? 'Muted' : 'Mute', 'rbtn mute' + (muted ? ' is-muted' : ''), () =>
         chain.setGlobal('out.mute', chain.global('out.mute') > 0.5 ? 0 : 1, 'detail'), 'Mute the guitar at the output');
+      m.setAttribute('aria-pressed', muted);
       row.append(m);
     }
-    nodes.push(row, el('p', 'dt-note', 'Set these levels once for your guitar and headphones.'));
-    host.replaceChildren(...nodes);
+    if (native) {
+      const scope = el('div', 'peak-scope');
+      const readout = el('div', 'io-peak');
+      const value = el('b', '', '−∞ dBFS');
+      readout.append(el('span', '', 'Peak'), value);
+      heading.append(readout);
+      scope.innerHTML = `<div class="peak-plot"><svg viewBox="0 0 360 60" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+        <div class="peak-axis"><span>0</span><span>−12</span><span>−24</span><span>−36</span><span>−48</span><span>−60</span></div></div>`;
+      const path = scope.querySelector('path');
+
+      const bars = new Float32Array(120);
+      let peak = 0;
+      let last = 0;
+      // Accumulate frame peaks, draw at most 15 times per second.
+      updatePeak = (m) => {
+        peak = Math.max(peak, (isIn ? m.inPk : m.outPk) || 0);
+        const now = performance.now();
+        if (now - last < 1000 / 15) return;
+        last = now;
+        const level = 20 * Math.log10(peak);
+        value.textContent = (level < -60 ? '−∞' : level.toFixed(1)) + ' dBFS';
+        value.classList.toggle('clip', peak >= 1);
+        peak = 0;
+        bars.copyWithin(0, 1);
+        bars[bars.length - 1] = Math.max(0, Math.min(60, 60 + level));
+        let d = '';
+        bars.forEach((v, i) => { if (v) d += `M${3 * i + 1} 60v-${v.toFixed(1)}`; });
+        path.setAttribute('d', d);
+      };
+      panel.append(scope);
+    }
+    row.classList.add('io-controls');
+    panel.append(row, el('p', 'dt-note', 'Drag to adjust · Shift + arrows for fine control · Double-click to reset'));
+    host.replaceChildren(panel);
   }
 
   // ---------- блок ----------
@@ -251,6 +288,7 @@ export function createDetail(host, { chain, engine, store, t3k, tones, onSelect,
       }
       const k = createKnob({
         label: p.label, min: p.min, max: p.max, def: p.def, value: b.params[name], fmt: p.fmt, size: 68,
+        vertical: b.type === 'polyamp', displayScale: 10,
         onChange: (v) => chain.setParam(b.id, name, v, 'knob'),
       });
       knobs[name] = k;
@@ -263,6 +301,7 @@ export function createDetail(host, { chain, engine, store, t3k, tones, onSelect,
   function renderPlugin(b, info) {
     const d = BLOCKS[b.type];
     const nodes = [head(d.color, d.icon, info.title, el('span', '', info.sub), tools(b))];
+
     const area = el('div', 'dt-plugin');
     const open = button('Open plugin window', 'btn-t3k dt-open', () => engine.vst3Editor(b.id), 'The plugin’s own window with all its controls (double-click the slot works too)');
     open.disabled = !native || info.state !== 'ok';
@@ -278,7 +317,38 @@ export function createDetail(host, { chain, engine, store, t3k, tones, onSelect,
     if (!native) nodes.push(el('p', 'dt-note', 'VST3 plugins load and play in the Poly Amp app.'));
     else nodes.push(el('p', 'dt-note', 'The plugin’s settings are saved by themselves and come back next time.'));
     host.classList.toggle('is-off', !b.on);
-    host.replaceChildren(...nodes);
+    const controls = el('div','z-side');
+    controls.append(...nodes.slice(1));
+    host.replaceChildren(nodes[0],instrument(b,controls));
+  }
+
+  function instrument(b, controls) {
+    const panel = el('section','z-instrument');
+    const figure = el('div','z-figure');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 540 360');
+    svg.setAttribute('aria-hidden','true');
+    svg.innerHTML = signalFigure(b.type, b.params?.type);
+    if (b.type === 'polyamp') {
+      panel.classList.add('amp-console');
+      const row = controls.matches('.dt-knobs') ? controls : controls.querySelector('.dt-knobs');
+      const choice = row.querySelector('.dt-choice');
+      choice.querySelector('.seg').setAttribute('role', 'group');
+      choice.querySelector('.seg').setAttribute('aria-label', 'Amplifier channel');
+      const scale = el('div', 'amp-scale');
+      scale.setAttribute('aria-hidden', 'true');
+      for (let i = 10; i >= 0; i--) scale.append(el('span', '', String(i)));
+      row.prepend(scale);
+      const mark = el('div', 'amp-mark');
+      mark.setAttribute('aria-hidden', 'true');
+      mark.append(el('span', '', 'Poly'), ' Amp');
+      figure.append(mark, choice);
+      panel.append(figure, controls);
+      return panel;
+    }
+    figure.append(svg);
+    panel.append(figure,controls);
+    return panel;
   }
 
   function renderBlock(b) {
@@ -286,18 +356,26 @@ export function createDetail(host, { chain, engine, store, t3k, tones, onSelect,
     const d = BLOCKS[b.type];
     const info = describeBlock(b, engine);
     if (d.plugin) return renderPlugin(b, info);
-    const sub = el('span', '', d.file ? d.role : info.sub === d.role ? d.role : `${d.role} · ${info.sub}`);
+    const sub = el('span', '', b.type === 'polyamp' ? 'Built-in amplifier' : d.file ? d.role : info.sub === d.role ? d.role : `${d.role} · ${info.sub}`);
     const nodes = [head(d.color, d.icon, d.file ? d.name : info.title, sub, tools(b))];
     if (d.file) nodes.push(toneArea(b, info));
     nodes.push(...notes(b, info));
     if (d.file && info.state === 'empty' && native) nodes.push(el('p', 'dt-note', d.empty));
-    nodes.push(knobRow(b));
+    let controls = knobRow(b);
+    if (d.file || nodes.length>1) {
+      const side = el('div','z-side');
+      side.append(...nodes.splice(1),controls);
+      controls = side;
+    }
+    nodes.push(instrument(b,controls));
     host.classList.toggle('is-off', !b.on);
     host.replaceChildren(...nodes);
   }
 
+  let updatePeak = null;
   let current = null;
   function render(selected) {
+    updatePeak = null;
     current = selected;
     host.classList.remove('is-off');
     if (selected === 'in' || selected === 'out') return renderGlobal(selected);
@@ -311,9 +389,18 @@ export function createDetail(host, { chain, engine, store, t3k, tones, onSelect,
   // ручки, которые поменялись не из этого окна (например, выход заглушили клавишей G)
   chain.on((what, d) => {
     if (what === 'global' && d.source !== 'detail' && knobs[d.name]) knobs[d.name].set(d.value, true);
-    if (what === 'global' && d.name === 'out.mute' && current === 'out') render('out');
+    if (what === 'global' && d.name === 'out.mute' && current === 'out') {
+      const mute = host.querySelector('.io-controls .mute');
+      const muted = d.value > .5;
+      mute.classList.toggle('is-muted', muted);
+      mute.setAttribute('aria-pressed', muted);
+      mute.textContent = muted ? 'Muted' : 'Mute';
+    }
+    if (what === 'param' && d.id === current && d.name === 'type' && chain.get(current)?.type === 'polycab') {
+      host.querySelector('.z-figure svg').innerHTML = signalFigure('polycab', d.value);
+    }
     if (what === 'param' && d.source !== 'knob' && d.source !== 'detail' && d.id === current && knobs[d.name]) knobs[d.name].set(d.value, true);
   });
 
-  return { render, get current() { return current; } };
+  return { render, updatePeak: (m) => updatePeak?.(m), get current() { return current; } };
 }

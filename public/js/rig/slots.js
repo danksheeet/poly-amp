@@ -4,10 +4,11 @@
 import { BLOCKS, ADD_MENU, iconSvg } from '../blocks.js';
 import { describeBlock } from './info.js';
 import { DRAG_TYPE } from './browser.js';
+import { smoothMeter } from '../meter.js';
 
 const MOVE_TYPE = 'application/x-polyamp-slot';
-const MIN_ROWS = 10; // пустые слоты дорисовываются до десяти, как в микшере; длинная цепочка просто прокручивается
-const db = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' dB';
+
+const db = (v) => (Math.abs(v) < .05 ? '' : v > 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' dB';
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -19,13 +20,15 @@ function el(tag, cls, text) {
 export function createSlots(host, { chain, engine, getSelected, onSelect, onAdd }) {
   host.classList.add('pb-channel');
   host.innerHTML = `
-    <div class="ch-head"><span class="ch-led"></span><div><b>Guitar</b><small data-ref="src">insert slots · drag effects here</small></div></div>
+    <div class="ch-head"><div><b>Guitar</b><button class="rbtn pl-bypass" data-ref="bypass" aria-pressed="false" title="Turn off the whole chain and hear the dry guitar — to compare (B)">Bypass</button></div></div>
     <button class="ch-io" data-cap="in" title="Input: guitar level before the chain"><span class="ch-io-l">IN</span><span class="ch-vu"><i></i></span><span class="ch-io-v" data-ref="inV"></span></button>
+    <button class="z-starter" data-ref="starter" hidden>Load starter chain</button>
     <div class="ch-slots" data-ref="list" role="list" aria-label="Insert slots"></div>
     <button class="ch-io" data-cap="out" title="Output: guitar level after the chain"><span class="ch-io-l">OUT</span><span class="ch-vu"><i></i></span><span class="ch-io-v" data-ref="outV"></span></button>
     <div class="add-menu" data-ref="menu" role="menu" hidden></div>`;
   const ref = {};
   for (const n of host.querySelectorAll('[data-ref]')) ref[n.dataset.ref] = n;
+  ref.bypass.hidden = !engine.isNative;
   const ioIn = host.querySelector('[data-cap="in"]');
   const ioOut = host.querySelector('[data-cap="out"]');
   ioIn.addEventListener('click', () => onSelect('in'));
@@ -92,12 +95,10 @@ export function createSlots(host, { chain, engine, getSelected, onSelect, onAdd 
       e.stopPropagation();
       chain.setOn(b.id, !b.on, 'ui');
     });
-    const ic = el('span', 'slot-ic');
-    ic.innerHTML = iconSvg(d.icon);
     const txt = el('span', 'slot-txt');
     const sub = d.plugin ? info.sub : d.file ? d.name.toLowerCase() + (info.state === 'ok' ? '' : ' · ' + info.sub) : d.role;
     txt.append(el('b', '', info.title), el('small', '', sub));
-    s.append(el('span', 'slot-no', String(i + 1)), led, ic, txt);
+    s.append(el('span', 'slot-no', String(i + 1).padStart(2, '0')), txt, led);
     if (d.group === 't3k') s.append(el('span', 'slot-tag', 'T3K'));
     if (d.plugin) {
       s.append(el('span', 'slot-tag', 'VST3'));
@@ -127,9 +128,9 @@ export function createSlots(host, { chain, engine, getSelected, onSelect, onAdd 
     return s;
   }
 
-  function empty(at, n) {
+  function empty(at) {
     const s = el('button', 'slot is-free');
-    s.append(el('span', 'slot-no', String(n)), el('span', 'slot-plus', '+'), el('span', 'slot-txt', at === n - 1 ? 'Add effect or tone' : ''));
+    s.append(el('span', 'slot-plus', '+'), el('span', 'slot-txt', 'Add effect or tone'));
     s.title = 'Add a block here';
     s.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -143,8 +144,7 @@ export function createSlots(host, { chain, engine, getSelected, onSelect, onAdd 
     const focusedId = document.activeElement?.closest?.('.slot')?.dataset.id;
     const blocks = chain.blocks();
     const nodes = blocks.map(slot);
-    const rows = Math.max(MIN_ROWS, blocks.length + 1);
-    for (let n = blocks.length + 1; n <= rows; n++) nodes.push(empty(blocks.length, n));
+    nodes.push(empty(blocks.length));
     ref.list.replaceChildren(...nodes, line);
     highlight();
     updateIO();
@@ -206,7 +206,7 @@ export function createSlots(host, { chain, engine, getSelected, onSelect, onAdd 
     }
     dropAt = at;
     const refEl = others[at];
-    const y = refEl ? refEl.offsetTop - 3 : others.length ? others.at(-1).offsetTop + others.at(-1).offsetHeight + 2 : 4;
+    const y = refEl ? Math.max(0, refEl.offsetTop - 1) : others.length ? others.at(-1).offsetTop + others.at(-1).offsetHeight + 2 : 4;
     line.style.top = y + 'px';
     line.classList.add('is-on');
   });
@@ -237,16 +237,24 @@ export function createSlots(host, { chain, engine, getSelected, onSelect, onAdd 
   });
 
   // ---------- индикаторы входа и выхода ----------
+  // шкала 54 дБ; полоска сразу встаёт на пик и опускается на 24 дБ в секунду (0.45 шкалы), рисуется до 30 раз в секунду
   const toBar = (pk) => Math.max(0, Math.min(1, (20 * Math.log10(pk + 1e-6) + 54) / 54));
   const inBar = ioIn.querySelector('.ch-vu i');
   const outBar = ioOut.querySelector('.ch-vu i');
+  const inShow = smoothMeter((v) => (inBar.style.transform = `scaleX(${v})`), { fall: 0.45 });
+  const outShow = smoothMeter((v) => (outBar.style.transform = `scaleX(${v})`), { fall: 0.45 });
+  // красная полоска перегруза держится полсекунды, а не мигает на каждом кадре
+  const clipUntil = { in: 0, out: 0 };
   function setMeters(inPk, outPk) {
-    inBar.style.transform = `scaleX(${toBar(inPk).toFixed(3)})`;
-    outBar.style.transform = `scaleX(${toBar(outPk).toFixed(3)})`;
-    inBar.classList.toggle('clip', inPk > 0.97);
-    outBar.classList.toggle('clip', outPk > 0.97);
+    const now = performance.now();
+    inShow(toBar(inPk), now);
+    outShow(toBar(outPk), now);
+    if (inPk > 0.97) clipUntil.in = now + 500;
+    if (outPk > 0.97) clipUntil.out = now + 500;
+    inBar.classList.toggle('clip', now < clipUntil.in);
+    outBar.classList.toggle('clip', now < clipUntil.out);
   }
 
   render();
-  return { render, highlight, setMeters, updateIO, closeMenu };
+  return { render, highlight, setMeters, updateIO, closeMenu, starter: ref.starter, bypass: ref.bypass };
 }

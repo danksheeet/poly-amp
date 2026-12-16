@@ -57,7 +57,7 @@ internal static class Tests
             for (int pos = 0; pos + block <= riff.Length; pos += block)
             {
                 Array.Copy(riff, pos, input, 0, block);
-                chain.Process(input, l, r);
+                chain.Process(input, l, r, meterWeight: 0.01f);
                 for (int i = 0; i < block; i++)
                 {
                     if (!float.IsFinite(l[i]) || !float.IsFinite(r[i])) bad++;
@@ -66,6 +66,7 @@ internal static class Tests
                 }
             }
             double playMs = sw.Elapsed.TotalMilliseconds;
+            bool timed = chain.Blocks.All(b => b.MeanTicks > 0 && float.IsFinite(b.MeanTicks));
 
             // тишина после игры: хвосты должны затухнуть, а не уйти в денормалы и не загрузить процессор
             sw.Restart();
@@ -83,6 +84,9 @@ internal static class Tests
             double tailDb = 10 * Math.Log10(tail / (50 * block) + 1e-20);
             double load = playMs / 3000 * 100, loadSilent = silentMs / 4000 * 100;
             bool pass = bad == 0 && load < 25 && loadSilent < 25 && (name == "lead max" || tailDb < -70);
+            chain.Bypass = true;
+            chain.Process(input, l, r, meterWeight: 0.01f);
+            pass &= timed && chain.Blocks.All(b => b.MeanTicks == 0);
             ok &= pass;
             log.AppendLine(string.Create(Inv,
                 $"chain {name,-14} peak {peak:0.000} rms {rmsDb:0.0} dB tail {tailDb:0} dB cpu {load:0.00}% silent {loadSilent:0.00}% nan {bad} {(pass ? "OK" : "FAIL")}"));

@@ -32,7 +32,10 @@ internal sealed class AudioEngine : IDisposable
     private volatile bool masterMute;
     private float masterGain = 1f, masterSmooth = 0.003f;
 
-    private float inPeak, outPeak, cpu;
+    private float inPeak, outPeak;
+    private volatile float cpu;
+    private float meterWeight, budgetTicks;
+    private long lastProfile;
     private int lastBeatSeq;
     private bool chromaEnabled;
     private volatile bool faulted;
@@ -104,6 +107,9 @@ internal sealed class AudioEngine : IDisposable
             masterSmooth = 1f - MathF.Exp(-1f / (0.015f * sr)); // мастер меняется плавно, без щелчков
             mono = new float[bufferSize]; ana = new float[bufferSize];
             outL = new float[bufferSize]; outR = new float[bufferSize]; aux = new float[bufferSize];
+            budgetTicks = bufferSize * (float)Stopwatch.Frequency / sampleRate;
+            meterWeight = 1 - MathF.Exp(-bufferSize / (0.4f * sampleRate));
+            lastProfile = 0;
             chain.Prepare(sampleRate, bufferSize);
             synth.Prepare(sampleRate);
             ReloadImpulses(); // импульсы пересчитываются под частоту драйвера
@@ -347,7 +353,7 @@ internal sealed class AudioEngine : IDisposable
             if (faulted) { Silence(outputs, n); return; }
 
             ReadInput(inputs[0], mono, n);
-            chain.Process(mono.AsSpan(0, n), outL.AsSpan(0, n), outR.AsSpan(0, n));
+            chain.Process(mono.AsSpan(0, n), outL.AsSpan(0, n), outR.AsSpan(0, n), meterWeight);
 
             // синтезатор слышен и на выходе, и приложению (чтобы тренажёры работали без гитары)
             Span<float> s = aux.AsSpan(0, n);
@@ -394,7 +400,7 @@ internal sealed class AudioEngine : IDisposable
         double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
         if (ms > MaxCallbackMs) MaxCallbackMs = ms;
         float load = (float)(ms / (n * 1000.0 / sampleRate));
-        cpu = load > cpu ? load : cpu * 0.98f + load * 0.02f;
+        cpu += meterWeight * (load - cpu);
         Callbacks++;
     }
 
@@ -511,6 +517,22 @@ internal sealed class AudioEngine : IDisposable
         sb.Append(",\"outPk\":").Append(op.ToString("0.####", inv));
         sb.Append(",\"cpu\":").Append(cpu.ToString("0.###", inv));
         sb.Append(",\"cb\":").Append(Callbacks);
+        // Serialize on the analyzer thread only. The callback never allocates or locks for profiling.
+        long now = Stopwatch.GetTimestamp();
+        if (budgetTicks > 0 && now - lastProfile >= Stopwatch.Frequency / 4)
+        {
+            lastProfile = now;
+            sb.Append(",\"profile\":[");
+            bool first = true;
+            foreach (Block b in chain.Blocks)
+            {
+                if (!first) sb.Append(',');
+                first = false;
+                sb.Append('[').Append(System.Text.Json.JsonSerializer.Serialize(b.Id)).Append(',')
+                  .Append((b.MeanTicks / budgetTicks).ToString("0.######", inv)).Append(']');
+            }
+            sb.Append(']');
+        }
         if (Fault != null) sb.Append(",\"fault\":").Append(System.Text.Json.JsonSerializer.Serialize(Fault));
     }
 

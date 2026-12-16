@@ -7,6 +7,8 @@ import { templateFromMidis } from '../chroma.js';
 import { icon } from '../icons.js';
 import { Fretboard } from '../fretboard.js';
 import { createTabLibrary, parseName } from './tablib.js';
+import { createRoadMap } from './road-map.js';
+import { createSession } from './session.js';
 import { createHighway, buildTimeline, LEVELS } from './highway.js';
 import { setTabReverb } from './tabreverb.js';
 
@@ -18,7 +20,7 @@ const LATE_MS = 160; // и чуть позже начала следующей �
 const MAX_RECENT = 12;
 const SPEEDS = [25, 50, 60, 75, 90, 100, 110, 125];
 const ZOOMS = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6];
-const FRETS = 21;
+const FRETS = 24;
 
 // Пример-упражнение (своё, в формате alphaTex): пентатоника, аккорды, арпеджио — гитара и бас
 const DEMO = `\\title "Poly Amp warm-up"
@@ -141,7 +143,7 @@ export function createTabs(root, { engine, store, chain }) {
         <button class="btn btn-primary tb-open" data-ref="open" title="Open a Guitar Pro or MusicXML file (Ctrl+O)">${icon('folder')}<span>Open</span></button>
         <input type="file" accept="${ACCEPT}" data-ref="input" hidden>
         <div class="tb-song"><b data-ref="title"></b><span data-ref="artist"></span></div>
-        <button class="tb-trackbtn" data-ref="trackBtn" aria-haspopup="true" title="Tracks: which one to show and play, volume of the others" hidden></button>
+        <button class="ib tb-fav" data-ref="fav" aria-pressed="false" hidden title="Add to Favorites" aria-label="Favorite">${icon('star')}</button>
         <div class="seg tb-modes" data-ref="mode" hidden>
           <button data-v="listen" title="Just listen to the tab (1)">${icon('listen')}<span>Listen</span></button>
           <button data-v="along" title="The tab plays while the app listens to your guitar and marks hits (2)">${icon('guitar')}<span>Play along</span></button>
@@ -166,12 +168,16 @@ export function createTabs(root, { engine, store, chain }) {
         <button class="ib ib-lbl" data-ref="countIn" aria-pressed="false" title="Count-in bar before playback (C)">${icon('countIn')}<span>Count-in</span></button>
         <span class="tb-sep"></span>
         <button class="ib" data-ref="volBtn" title="Tab volume and reverb" aria-haspopup="true"></button>
-        <button class="ib ib-lbl" data-ref="hwBtn" aria-pressed="false" title="Highway: the notes fly toward a fretboard, play each one as it reaches the strings (H)">${icon('highway')}<span>Highway</span></button>
-        <div class="seg seg-sm tb-levels" data-ref="levels" hidden title="How many notes the highway shows: start easy, add notes as you get it. Auto: each part of the song has its own level — it goes up when you play the part cleanly and down when you miss a lot">${[...LEVELS, 'Auto'].map((n, i) => `<button data-l="${i + 1}">${n}</button>`).join('')}</div>
+        <button class="ib ib-lbl" data-ref="hwBtn" aria-pressed="false" title="Highway · practise with a 3D fretboard (H)">${icon('highway')}<span>Highway</span></button>
         <button class="ib" data-ref="profile" aria-pressed="false" title="Show notation above the tab (N)" aria-label="Notation above the tab">${icon('staff')}</button>
         <button class="ib" data-ref="zoomOut" title="Smaller (Ctrl+−)" aria-label="Smaller">${icon('zoomOut')}</button>
         <button class="ib" data-ref="zoomIn" title="Larger (Ctrl++)" aria-label="Larger">${icon('zoomIn')}</button>
         <button class="ib" data-ref="fretBtn" aria-pressed="false" title="Fretboard with the notes that sound (or that you need to play) (F)" aria-label="Fretboard">${icon('fretboard')}</button>
+      </div>
+
+      <div class="tb-tracks" data-ref="tracks" hidden>
+        <div class="trk-list" data-ref="trkList" role="group" aria-label="Tracks"></div>
+        <button class="ib ib-lbl trk-mix" data-ref="mixBtn" aria-haspopup="true" title="Mixer: volume, mute and solo for each track">${icon('sliders')}<span>Mixer</span></button>
       </div>
 
       <div class="tb-status" data-ref="status" hidden>
@@ -180,24 +186,39 @@ export function createTabs(root, { engine, store, chain }) {
         <div class="tb-acc"><div class="tb-accbar"><i data-ref="accBar"></i></div><span data-ref="stats"></span></div>
       </div>
 
+      <div class="road-map" data-ref="roadMap" hidden></div>
       <div class="notice notice-error" data-ref="error" hidden></div>
 
       <div class="tb-score" data-ref="scroll">
         <div class="tb-empty" data-ref="empty">
           <div class="tb-drop">
-            <h3>Open a Guitar Pro tab</h3>
-            <p>Files <b>.gp</b>, <b>.gp5</b>, <b>.gp4</b>, <b>.gp3</b>, <b>.gpx</b> and MusicXML — use the button or drop a file here.
-              The tab plays along with the other instruments, and each track has its own volume. You can slow it down, loop a section
-              and play along — the app will hear your guitar.</p>
-            <div class="tb-drop-actions">
-              <button class="btn btn-primary btn-lg" data-ref="open2">${icon('folder')} Open file…</button>
-              <button class="btn btn-lg" data-ref="demo">Example exercise</button>
+            <div class="tb-print" aria-hidden="true">
+              <svg viewBox="0 0 220 180" fill="currentColor">
+                <g stroke="currentColor" stroke-width="1.5">
+                  ${Array.from({length:6},(_,i)=>`<path d="M36 ${20+i*28}H216"/>`).join('')}
+                </g>
+                <g font-family="Arial, sans-serif" font-size="36" font-weight="700" text-anchor="middle">
+                  <text x="16" y="61">T</text><text x="16" y="103">A</text><text x="16" y="145">B</text>
+                </g>
+                <g font-family="Arial, sans-serif" font-size="23" font-weight="700" text-anchor="middle" fill="var(--ink)" stroke="var(--bg)" stroke-width="8" paint-order="stroke">
+                  <text x="58" y="168">0</text><text x="95" y="140">2</text><text x="132" y="112">2</text>
+                  <text x="169" y="84">0</text><text x="202" y="56">0</text>
+                </g>
+              </svg>
+            </div>
+            <div class="tb-intro">
+              <small>Guitar Pro / MusicXML</small>
+              <h3>Pick a song</h3>
+              <p>Drag a tab here or choose one from your library.</p>
+              <div class="tb-drop-actions">
+                <button class="btn btn-primary btn-lg" data-ref="open2">${icon('folder')} Open file</button>
+                <button class="btn btn-lg" data-ref="demo">${icon('play')} Example exercise</button>
+              </div>
             </div>
           </div>
           <form class="tb-ss" data-ref="ssForm">
             ${engine.isNative
-              ? `<div><b>Get it from Songsterr.</b> Paste a song link (<kbd>Ctrl</kbd>+<kbd>V</kbd>) or type a song. Sign in to Songsterr once,
-                 then press their download button and choose <b>Guitar Pro</b>: the tab lands in your library and opens here.</div>
+              ? `<div><b>Import from Songsterr</b> Paste a link or search, then sign in and download the Guitar Pro file.</div>
 
                  <div class="tb-ss-row"><input class="text-input" data-ref="ssQuery" placeholder="Songsterr link, band or song" spellcheck="false"><button class="btn btn-primary">${icon('download')} Open Songsterr</button></div>`
               : `<div><b>No file?</b> Find the song on Songsterr — you can view and hear tabs there in your browser.</div>
@@ -221,12 +242,18 @@ export function createTabs(root, { engine, store, chain }) {
   for (const n of root.querySelectorAll('[data-ref]')) ref[n.dataset.ref] = n;
   const tb = root.querySelector('.tb');
   const shell = root.querySelector('.tb-shell');
+  // высота строки дорожек (у длинной песни кнопки переносятся на вторую строку): лист под ней короче на столько же
+  new ResizeObserver(() => tb.style.setProperty('--trk-h', (ref.tracks.hidden ? 0 : ref.tracks.offsetHeight) + 'px')).observe(ref.tracks);
 
   const opts = Object.assign(
     { volume: 70, speed: 100, loop: false, metro: false, countIn: false, mode: 'listen', profile: 'tab', zoom: 1, fret: false, lib: engine.isNative, reverb: 40, view: 'tab', level: 2 },
     store.get('tabs.opts', {})
   );
-  const saveOpts = () => store.set('tabs.opts', opts);
+  let launchRoad = false;
+  let savedTab = null;
+  opts.view = 'tab';
+  if (opts.libBack) { opts.lib = true; opts.libBack = false; }
+  const saveOpts = () => store.set('tabs.opts', {...opts, ...savedTab, view:'tab'});
   setTabReverb(opts.reverb / 100);
 
   let AT = null;
@@ -241,6 +268,7 @@ export function createTabs(root, { engine, store, chain }) {
   let active = false;
   let endTime = 0;
   let mix = { vol: {}, mute: {}, solo: {} }; // по номеру дорожки
+  const unmutedForSolo = new Set(); // дорожки, с которых быстрое соло сняло mute (вернём, когда соло снимут)
   const marks = new Map(); // доля → 'hit' | 'miss'
   // часы для «Highway»: последняя позиция плеера, когда она сдвинулась и сдвинулась ли с начала игры
   // (в отсчёте перед стартом плеер уже играет, а позиция стоит — дорога ждёт вместе с ней)
@@ -262,6 +290,7 @@ export function createTabs(root, { engine, store, chain }) {
   let popFor = null;
   function openPop(anchor, build) {
     if (popFor === anchor) return closePop();
+    closePop();
     popFor = anchor;
     ref.pop.replaceChildren();
     // окно одно на все кнопки: убираем ширину и место прошлого окна (раньше после «громкости» микшер сжимался до 280 px)
@@ -269,14 +298,24 @@ export function createTabs(root, { engine, store, chain }) {
     ref.pop.style.left = '0px';
     build(ref.pop);
     ref.pop.hidden = false;
+    anchor.setAttribute('aria-expanded', 'true');
+    placePop();
+  }
+  function placePop() {
+    if (!popFor) return;
     const tr = tb.getBoundingClientRect();
-    const ar = anchor.getBoundingClientRect();
+    const ar = popFor.getBoundingClientRect();
     const w = ref.pop.offsetWidth;
     ref.pop.style.left = Math.max(0, Math.min(tr.width - w, ar.left - tr.left + ar.width / 2 - w / 2)) + 'px';
-    ref.pop.style.top = ar.bottom - tr.top + 8 + 'px';
-    anchor.setAttribute('aria-expanded', 'true');
+    const available = Math.min(innerHeight, tr.bottom) - ar.bottom - 16;
+    const normal = !tb.classList.contains('road-focus');
+    ref.pop.style.maxHeight = normal ? Math.max(120,available) + 'px' : '';
+    const top = normal ? Math.min(ar.bottom + 8,innerHeight-ref.pop.offsetHeight-8) : ar.bottom+8;
+    ref.pop.style.top = top - tr.top + 'px';
   }
+  new ResizeObserver(placePop).observe(tb);
   function closePop() {
+    if (ref.pop.contains(document.activeElement)) popFor?.focus({preventScroll:true});
     popFor?.setAttribute('aria-expanded', 'false');
     popFor = null;
     ref.pop.hidden = true;
@@ -321,6 +360,11 @@ export function createTabs(root, { engine, store, chain }) {
       for (const k of ['copyrightFont', 'titleFont', 'subTitleFont', 'wordsFont', 'effectFont', 'fingeringFont', 'inlineFingeringFont', 'markerFont', 'directionsFont']) {
         try { fix(res[k]); } catch {}
       }
+      // The song and artist already live in the toolbar. Keep the first system
+      // visible without a duplicate title cut in half by automatic scrolling.
+      for (const field of ['ScoreTitle','ScoreSubTitle','ScoreArtist']) {
+        a.settings.notation.elements.set(AT.NotationElement[field],false);
+      }
       a.updateSettings();
     };
     api = new AT.AlphaTabApi(ref.at, {
@@ -330,14 +374,14 @@ export function createTabs(root, { engine, store, chain }) {
         staveProfile: profileValue(),
         scale: opts.zoom,
         layoutMode: AT.LayoutMode.Page,
-        // тёмный лист в цветах «Графита»: светлые ноты и цифры, спокойные линейки, номера тактов цветом акцента
+        // Zürich: мягкий контраст нот и линеек
         resources: {
-          mainGlyphColor: '#f3f4f6',
-          secondaryGlyphColor: 'rgba(243, 244, 246, 0.45)',
-          scoreInfoColor: '#f3f4f6',
-          staffLineColor: '#3b3d44',
-          barSeparatorColor: '#80848f',
-          barNumberColor: '#7c7ff5',
+          mainGlyphColor: '#e3e7e8',
+          secondaryGlyphColor: '#97a39f',
+          scoreInfoColor: '#e3e7e8',
+          staffLineColor: '#515c5c',
+          barSeparatorColor: '#73807d',
+          barNumberColor: '#94daf8',
         },
       },
       player: {
@@ -372,18 +416,23 @@ export function createTabs(root, { engine, store, chain }) {
       clockPos.moved = false;
       syncTransport();
       runTicker(playing && opts.mode === 'along');
-      if (!playing) closeAllPending();
+      if (!playing) {
+        if (savedTab && session.running() && opts.mode === 'along') scoreRemaining();
+        closeAllPending();
+      }
     });
     // позиция приходит десятки раз в секунду — страницу трогаем, только когда цифра или полоса правда изменились
     let shown = { time: '', total: '', bar: '' };
     api.playerPositionChanged.on((e) => {
       endTime = e.endTime;
       if (e.currentTick !== clockPos.tick) {
-        if (e.currentTick < clockPos.tick - 1920) finishPhrase(); // петля или перемотка назад: проход части закончен
+        if (e.currentTick < clockPos.tick - 120 && opts.loop && playing && opts.mode !== 'wait') nextLap();
+        else if (e.currentTick < clockPos.tick - 1920) finishPhrase(); // петля или перемотка назад: проход части закончен
         clockPos.moved = playing;
         clockPos.tick = e.currentTick;
         clockPos.at = performance.now();
       }
+      if (highwayOn()) roadMap.position(waitCur?.r.start ?? e.currentTick);
       const time = clock(e.currentTime);
       const total = clock(e.endTime);
       const bar = (e.endTime ? Math.min(1, e.currentTime / e.endTime) : 0).toFixed(3);
@@ -392,7 +441,9 @@ export function createTabs(root, { engine, store, chain }) {
       if (bar !== shown.bar) ref.bar.style.transform = `scaleX(${(shown.bar = bar)})`;
     });
     api.playedBeatChanged.on(onPlayedBeat);
-    api.playerFinished.on(() => opts.mode === 'along' && showSummary());
+    api.playerFinished.on(() => {
+      if (!opts.loop && (savedTab ? session.running() && opts.mode !== 'wait' : opts.mode === 'along')) showSummary();
+    });
     // какие дорожки сейчас звучат: alphaTab сообщает о каждой сыгранной ноте, синхронно со звуком
     api.midiEventsPlayedFilter = [AT.midi.MidiEventType.NoteOn];
     api.midiEventsPlayed.on(onNotesPlayed);
@@ -449,10 +500,13 @@ export function createTabs(root, { engine, store, chain }) {
   function loadMix() {
     const m = store.get('tabs.mix.' + songKey(), null);
     mix = { vol: { ...(m?.vol || {}) }, mute: { ...(m?.mute || {}) }, solo: { ...(m?.solo || {}) } };
+    unmutedForSolo.clear();
+    for (const i of m?.restoreMute || []) if (mix.solo[i] && !mix.mute[i]) unmutedForSolo.add(i);
   }
-  const saveMix = () => store.set('tabs.mix.' + songKey(), mix);
+  const saveMix = () => store.set('tabs.mix.' + songKey(), {...mix,restoreMute:[...unmutedForSolo]});
   // ---------- индикаторы: какие дорожки сейчас играют ----------
-  // На каждую ноту дорожки — вспышка по её громкости, дальше плавно гаснет (половина за 140 мс).
+  // На каждую ноту дорожки — вспышка по её громкости, дальше плавно гаснет (половина за 320 мс):
+  // в быстром риффе полоска держится, а не мигает на каждой ноте.
   // Заглушённые и выключенные соло дорожки вспыхивают серым: играют, но не слышны.
   let levels = []; // по номеру дорожки, 0..1
   let meterRaf = 0;
@@ -467,7 +521,7 @@ export function createTabs(root, { engine, store, chain }) {
     if (!meterRaf) meterRaf = requestAnimationFrame(drawMeters);
   }
   function drawMeters(t) {
-    const k = Math.pow(0.5, (meterT ? Math.min(100, t - meterT) : 16) / 140);
+    const k = Math.pow(0.5, (meterT ? Math.min(100, t - meterT) : 16) / 320);
     meterT = t;
     let any = false;
     for (let i = 0; i < levels.length; i++) {
@@ -475,7 +529,7 @@ export function createTabs(root, { engine, store, chain }) {
       levels[i] = levels[i] < 0.02 ? 0 : levels[i] * k;
       any ||= levels[i] > 0;
     }
-    // всё, что показывает уровень дорожки: строки окна «Tracks» и кнопка текущей дорожки.
+    // всё, что показывает уровень дорожки: строки микшера и кнопки в строке дорожек.
     // Рисуем не чаще 30 раз в секунду: на мониторе 240 Гц перерисовка на каждом кадре заметно грузила систему.
     if (!any || t - meterDrawn >= 33) {
       meterDrawn = t;
@@ -493,34 +547,132 @@ export function createTabs(root, { engine, store, chain }) {
     if (!api || !score) return;
     score.tracks.forEach((t, i) => {
       api.changeTrackVolume([t], mix.vol[i] ?? 1);
-      api.changeTrackMute([t], !!mix.mute[i]);
-      api.changeTrackSolo([t], !!mix.solo[i]);
+      api.changeTrackMute([t], savedTab && t === track ? opts.mode === 'along' && !guideTrack : !!mix.mute[i]);
+      api.changeTrackSolo([t], savedTab ? false : !!mix.solo[i]);
     });
   }
+  let saveMixTimer = 0;
   function setMix(kind, i, value) {
     mix[kind][i] = value;
+    if (kind === 'vol') {
+      // ползунок шлёт значение на каждый пиксель: меняем громкость одной дорожки, а сохраняем, когда рука остановится
+      if (api && score?.tracks[i]) api.changeTrackVolume([score.tracks[i]], value);
+      clearTimeout(saveMixTimer);
+      saveMixTimer = setTimeout(saveMix, 300);
+      return;
+    }
+    if (kind === 'mute') {
+      unmutedForSolo.delete(i);
+      if (value) mix.solo[i] = false;
+    } // mute поставили руками — больше не трогаем
     saveMix();
     applyMix();
-    renderTrackBtn();
+    renderTrackStrip();
+  }
+  /**
+   * Быстрое соло с плитки над табом: клик — слышна только эта дорожка (прочие соло снимаются),
+   * Ctrl+клик — добавить к уже включённым, повторный клик — снова все дорожки.
+   * Заглушённую дорожку соло на время включает: иначе соло дало бы тишину.
+   */
+  function soloTrack(i, add = false) {
+    const on = !mix.solo[i];
+    if (on && !add) for (const k of Object.keys(mix.solo)) mix.solo[k] = false;
+    mix.solo[i] = on;
+    if (on && mix.mute[i]) {
+      mix.mute[i] = false;
+      unmutedForSolo.add(i);
+    }
+    restoreSoloMutes();
+    saveMix();
+    applyMix();
+    renderTrackStrip();
+  }
+  /** Соло снято — возвращаем mute дорожкам, с которых его снимали ради соло. */
+  function restoreSoloMutes() {
+    for (const k of [...unmutedForSolo]) {
+      if (mix.solo[k]) continue;
+      mix.mute[k] = true;
+      unmutedForSolo.delete(k);
+    }
   }
 
-  function renderTrackBtn() {
-    if (!track) return;
-    const inst = instrument(track);
-    const i = track.index;
-    ref.trackBtn.dataset.meter = i;
-    const muted = !!mix.mute[i];
-    ref.trackBtn.innerHTML = `${icon(inst.icon, 'tb-tr-ic')}<span class="tb-tr-txt"><b></b><small></small></span>${muted ? icon('volumeOff', 'tb-tr-muted') : ''}${icon('chevron', 'tb-tr-chev')}`;
-    ref.trackBtn.querySelector('b').textContent = track.name || `Track ${i + 1}`;
-    ref.trackBtn.querySelector('small').textContent = score.tracks.length > 1 ? `${inst.label} · ${i + 1} of ${score.tracks.length}` : inst.label;
-    ref.trackBtn.title = muted ? 'Your track is muted — you play it. Tracks: volume, mute, solo' : 'Tracks: which one to show and play, volume, mute, solo';
+  // ---------- строка дорожек над табом: переключение одним кликом ----------
+  // В файлах Songsterr имя дорожки — «Музыкант | Инструмент | Партия» («Kirk Hammett | Fender … | Lead Guitar»):
+  // на кнопку берём партию, полное имя — в подсказку.
+  const ROLE = /guitar|gtr|bass|drum|perc|vocal|voice|vox|choir|key|piano|organ|synth|string|violin|cello|brass|horn|trumpet|sax|flute|lead|rhythm|clean|acoustic|solo|effect|fx|delay|reverb|noise|pad|harmon/i;
+  function shortNames(tracks) {
+    const parts = tracks.map((t) => (t.name || '').split('|').map((s) => s.trim()).filter(Boolean));
+    const names = tracks.map((t, i) => {
+      const p = parts[i];
+      if (!p.length) return `Track ${i + 1}`;
+      if (p.length < 2) return p[0];
+      const roles = p.slice(1).filter((s) => ROLE.test(s));
+      return roles.length ? roles[roles.length - 1] : p[p.length - 1];
+    });
+    // одинаковые партии различаем по музыканту, иначе по номеру
+    const count = (n) => names.filter((x) => x === n).length;
+    const base = [...names];
+    return base.map((n, i) => {
+      if (count(n) < 2) return n;
+      const who = parts[i].length > 1 ? parts[i][0].split(/\s+/)[0] : '';
+      const named = who ? `${n} · ${who}` : '';
+      return named && base.filter((x, j) => x === n && (parts[j][0] || '').split(/\s+/)[0] === who).length < 2 ? named : `${n} ${i + 1}`;
+    });
+  }
+
+  function renderTrackStrip() {
+    if (!score || !track) return;
+    const short = shortNames(score.tracks);
+    const soloOn = Object.values(mix.solo).some(Boolean);
+    const chips = score.tracks.map((t, i) => {
+      const inst = instrument(t);
+      // плитка из двух кнопок: слева — показать дорожку, справа — быстрое соло
+      const chip = el('div', 'trk' + (t === track ? ' is-active' : ''));
+      chip.dataset.meter = i;
+      chip.style.setProperty('--lvl', (levels[i] || 0).toFixed(2));
+      chip.classList.toggle('is-muted', !!mix.mute[i]);
+      chip.classList.toggle('is-silent', !audible(i));
+      chip.classList.toggle('is-solo', !!mix.solo[i]);
+      const b = el('button', 'trk-main');
+      b.setAttribute('aria-pressed', t === track);
+      b.innerHTML = `<span class="trk-lvl"><i></i></span>${icon(inst.icon, 'trk-ic')}`;
+      b.append(el('span', 'trk-name', short[i]));
+      if (mix.mute[i] && !mix.solo[i]) b.insertAdjacentHTML('beforeend', icon('volumeOff', 'trk-off'));
+      const state = mix.mute[i] ? (t === track && opts.mode === 'along' ? ' · muted: you play it' : ' · muted') : soloOn && !mix.solo[i] ? ' · silent: another track is soloed' : '';
+      b.title = `${t.name || `Track ${i + 1}`}\n${inst.label}${state}${t === track ? '\nOn screen now' : '\nClick to show and play this track'}`;
+      b.addEventListener('click', () => {
+        if (t !== track) selectTrack(i, true);
+      });
+      const s = el('button', 'trk-s');
+      s.innerHTML = icon('solo');
+      s.setAttribute('aria-pressed', !!mix.solo[i]);
+      s.setAttribute('aria-label', 'Solo: ' + short[i]);
+      s.title = mix.solo[i] ? 'Solo is on: click to hear all tracks again' : 'Solo: hear only this track\nCtrl+click: add it to the tracks already soloed';
+      s.addEventListener('click', (e) => soloTrack(i, e.ctrlKey || e.metaKey || e.shiftKey));
+      chip.append(b, s);
+      return chip;
+    });
+    const focused = document.activeElement;
+    const index = focused.closest('.trk')?.dataset.meter;
+    ref.trkList.replaceChildren(...chips);
+    if (index != null) chips[index]?.querySelector(focused.matches('.trk-s') ? '.trk-s' : '.trk-main')?.focus({preventScroll:true});
+    const selected = chips[index ?? track.index];
+    if (selected && ref.trkList.scrollHeight > ref.trkList.clientHeight)
+      selected.scrollIntoView({block:'nearest',inline:'nearest'});
   }
 
   function buildMixer(box) {
     box.classList.add('tb-mixer');
+    const status = el('p','tb-pop-note','Solo is on. Other tracks are silent.');
+    const syncRows = [];
+    function syncMixer() {
+      status.hidden = !Object.values(mix.solo).some(Boolean);
+      for (const sync of syncRows) sync();
+    }
     const head = el('div', 'tb-pop-head');
-    head.append(el('b', '', 'Tracks'), el('small', '', 'click a name to show and play it; volume, mute and solo for each'));
+    head.append(el('b', '', 'Mixer'), el('small', '', 'volume, mute and solo for each track; click a name to show and play it'));
     box.append(head);
+    const short = shortNames(score.tracks);
     score.tracks.forEach((t, i) => {
       const inst = instrument(t);
       const row = el('div', 'mx-row' + (t === track ? ' is-active' : ''));
@@ -532,14 +684,16 @@ export function createTabs(root, { engine, store, chain }) {
       const pick = el('button', 'mx-pick');
       pick.innerHTML = icon(inst.icon);
       const txt = el('span', 'mx-txt');
-      txt.append(el('b', '', t.name || `Track ${i + 1}`), el('small', '', inst.label));
+      // как на кнопках над табом: партия крупно, музыкант и инструмент мелко, полное имя — в подсказке
+      const who = (t.name || '').includes('|') ? t.name.split('|')[0].trim() : '';
+      txt.append(el('b', '', short[i]), el('small', '', who ? `${who} · ${inst.label}` : inst.label));
       pick.append(txt);
-      pick.title = t === track ? 'This track is on screen' : 'Show and play this track';
+      pick.title = (t.name ? t.name + '\n' : '') + (t === track ? 'This track is on screen' : 'Show and play this track');
       pick.addEventListener('click', () => {
         closePop();
         if (t !== track) selectTrack(i, true);
       });
-      const mute = el('button', 'ib ib-sm');
+      const mute = el('button', 'ib ib-sm mx-mute');
       const syncMute = () => {
         mute.innerHTML = icon(mix.mute[i] ? 'volumeOff' : 'volume');
         mute.setAttribute('aria-pressed', !!mix.mute[i]);
@@ -547,8 +701,7 @@ export function createTabs(root, { engine, store, chain }) {
       };
       mute.addEventListener('click', () => {
         setMix('mute', i, !mix.mute[i]);
-        syncMute();
-        row.classList.toggle('is-muted', !!mix.mute[i]);
+        syncMixer();
       });
       const solo = el('button', 'ib ib-sm mx-solo');
       solo.innerHTML = icon('solo');
@@ -557,39 +710,53 @@ export function createTabs(root, { engine, store, chain }) {
         solo.title = mix.solo[i] ? 'Unsolo' : 'Solo: hear only this track (and other soloed ones)';
       };
       solo.addEventListener('click', () => {
-        setMix('solo', i, !mix.solo[i]);
-        syncSolo();
+        soloTrack(i,true);
+        syncMixer();
       });
-      const vol = el('input');
+      // шаг 1 (раньше 5 — ручка прыгала по 6 пикселей); около 100 % ручка прилипает к 100, двойной клик — сразу 100
+      const vol = el('input', 'mx-vol range-fill');
       vol.type = 'range';
       vol.min = 0;
       vol.max = 150;
-      vol.step = 5;
+      vol.step = 1;
       vol.value = Math.round((mix.vol[i] ?? 1) * 100);
       vol.setAttribute('aria-label', 'Volume: ' + (t.name || `track ${i + 1}`));
+      vol.title = 'Volume (double-click: 100)';
       const val = el('span', 'mx-val', vol.value);
-      vol.addEventListener('input', () => {
-        val.textContent = vol.value;
-        setMix('vol', i, vol.value / 100);
-      });
+      const setVol = (v) => {
+        vol.value = v;
+        vol.style.setProperty('--v', (v / 150) * 100 + '%');
+        val.textContent = v;
+        setMix('vol', i, v / 100);
+      };
+      vol.style.setProperty('--v', (vol.value / 150) * 100 + '%');
+      vol.addEventListener('input', () => setVol(Math.abs(+vol.value - 100) <= 3 ? 100 : +vol.value));
+      vol.addEventListener('change', () => saveMix());
       vol.addEventListener('dblclick', () => {
-        vol.value = 100;
-        val.textContent = 100;
-        setMix('vol', i, 1);
+        setVol(100);
+        saveMix();
       });
-      syncMute();
-      syncSolo();
-      row.classList.toggle('is-muted', !!mix.mute[i]);
+      syncRows.push(()=>{
+        syncMute();
+        syncSolo();
+        row.classList.toggle('is-muted', !!mix.mute[i]);
+        row.classList.toggle('is-silent', !audible(i));
+      });
       row.append(lvl, pick, mute, solo, vol, val);
       box.append(row);
     });
-    if (Object.values(mix.solo).some(Boolean)) box.append(el('p', 'tb-pop-note', 'Solo is on: the other tracks are silent.'));
+    box.append(status);
+    syncMixer();
   }
 
   // ---------- открытие ----------
-  async function openBytes(name, data, key = null, title = null) {
+  // Only the most recent selection may finish an asynchronous read.
+  let openRequest = 0;
+  async function openBytes(request, name, data, key = null, title = null) {
+    if (request !== openRequest) return;
     showError(null);
     await ensureApi();
+    if (request !== openRequest) return;
     setLoading(true, 'Opening “' + name + '”…');
     fileName = name;
     fileKey = key;
@@ -608,13 +775,15 @@ export function createTabs(root, { engine, store, chain }) {
   async function openFromLibrary(rel, title) {
     showError(null);
     setLoading(true, 'Opening “' + title + '”…');
+    const request = ++openRequest;
     const r = await engine.tabsRead(rel);
+    if (request !== openRequest) return;
     if (!r.ok) {
       setLoading(false);
       showError(r.error || 'Couldn’t open the file.');
       return;
     }
-    await openBytes(r.name, r.data, 'lib:' + rel, title);
+    await openBytes(request, r.name, r.data, 'lib:' + rel, title);
   }
 
   const library = createTabLibrary(ref.lib, {
@@ -623,13 +792,35 @@ export function createTabs(root, { engine, store, chain }) {
     onOpen: (rel, title) => openFromLibrary(rel, title).catch(() => {}),
     onSongsterr: (text) => songsterrText(text),
     onOpenOutside: async (name) => {
+      const request = ++openRequest;
       const f = await dbGet(name);
-      if (f) openBytes(f.name, f.data).catch(() => {});
-      else refreshRecent();
+      if (request !== openRequest) return;
+      if (f) await openBytes(request, f.name, f.data).catch(e=>{ if (request===openRequest) { setLoading(false); showError(friendlyError(e.message)); } });
+      else {
+        setLoading(false);
+        showError('This recent file is unavailable. Open the original file again.');
+        refreshRecent();
+      }
     },
     onForgetOutside: (name) => dbDelete(name),
     onDeleted: ({ ok, recycled, title, error }) => toast(ok ? (recycled ? 'Moved to the Recycle Bin: ' : 'Deleted: ') + title : error || 'Couldn’t delete the file.'),
+    onFavChange: () => syncFav(),
   });
+
+  // ---------- избранное: звёздочка у названия открытой песни (только для песен из библиотеки) ----------
+  const libRel = () => (fileKey?.startsWith('lib:') ? fileKey.slice(4) : null);
+  function syncFav() {
+    const on = score && libRel() ? library.isFav(libRel()) : null;
+    ref.fav.hidden = on == null;
+    ref.fav.setAttribute('aria-pressed', !!on);
+    ref.fav.classList.toggle('is-on', !!on);
+    ref.fav.title = on ? 'Remove from Favorites' : 'Add to Favorites';
+  }
+  ref.fav.addEventListener('click', () => {
+    if (libRel()) library.toggleFav(libRel());
+    syncFav();
+  });
+  if (engine.isNative) engine.on('tabsLib', () => syncFav()); // список пришёл позже песни
   /** Недавние файлы (открытые кнопкой Open или перетаскиванием) — в раздел «Recent» библиотеки. */
   function refreshRecent() {
     return dbAll().then((list) => library.setRecent(list.map(({ name, opened }) => ({ name, opened }))));
@@ -649,16 +840,21 @@ export function createTabs(root, { engine, store, chain }) {
 
   async function openFile(file) {
     if (!file) return;
+    const request = ++openRequest;
     try {
-      await openBytes(file.name, await file.arrayBuffer());
+      await openBytes(request, file.name, await file.arrayBuffer());
     } catch (e) {
+      if (request !== openRequest) return;
+      setLoading(false);
       showError('Couldn’t read the file: ' + e.message);
     }
   }
 
   async function openDemo() {
+    const request = ++openRequest;
     showError(null);
     await ensureApi();
+    if (request !== openRequest) return;
     setLoading(true, 'Opening the example…');
     fileName = null;
     fileKey = null;
@@ -667,6 +863,8 @@ export function createTabs(root, { engine, store, chain }) {
   }
 
   function onScore(s) {
+    if (savedTab) setView('tab');
+    timeline = null;
     score = s;
     levels = [];
     closePop();
@@ -674,9 +872,11 @@ export function createTabs(root, { engine, store, chain }) {
     ref.paper.hidden = false;
     ref.transport.hidden = false;
     ref.mode.hidden = false;
-    ref.trackBtn.hidden = false;
+    ref.tracks.hidden = false;
     ref.title.textContent = s.title || (fileName ? fileTitle : '') || 'Untitled';
+    ref.title.parentElement.title = [ref.title.textContent,s.artist,s.subTitle].filter(Boolean).join(' — ');
     ref.artist.textContent = s.artist ? ' — ' + s.artist : '';
+    syncFav();
     ref.songsterr.hidden = engine.isNative || !fileName || !(s.title || s.artist); // в приложении Songsterr — в библиотеке; для примера искать нечего
     ref.time.textContent = '0:00';
     ref.bar.style.transform = 'scaleX(0)';
@@ -685,7 +885,10 @@ export function createTabs(root, { engine, store, chain }) {
     const saved = store.get('tabs.pick.' + songKey(), null);
     clockPos.tick = 0;
     selectTrack(saved != null && s.tracks[saved] ? saved : defaultTrack(s));
-    applyView();
+    if (launchRoad && active) {
+      launchRoad = false;
+      setView('highway');
+    } else applyView();
   }
 
   /** Дорожка по умолчанию — основная гитара. В файлах Songsterr у вокала тоже есть табулатура и шесть «струн»,
@@ -721,7 +924,7 @@ export function createTabs(root, { engine, store, chain }) {
     marks.clear();
     resetStats();
     if (opts.mode === 'along') muteOwnTrack();
-    renderTrackBtn();
+    renderTrackStrip();
     setLoading(true, 'Rendering the tab…');
     // у дорожки без табулатуры (клавишные, ударные) режим «только таб» нечего показывать — берём ноты
     const want = profileValue();
@@ -741,8 +944,167 @@ export function createTabs(root, { engine, store, chain }) {
 
   // ---------- «Highway»: ноты летят к грифу ----------
   let timeline = null;
-  const highway = createHighway(ref.hw, { getClock: hwClock, getStats: () => stats });
+  const highway = createHighway(ref.hw, { getClock: hwClock, getStats: () => stats, getRange: () => api?.playbackRange, getTitle: () => ref.title.textContent });
   highway.setLevel(opts.level);
+  function seekBar(tick) {
+    if (!ready) return;
+    closeAllPending();
+    const range = api.playbackRange;
+    if (range && (tick < range.startTick || tick > range.endTick)) clearBarLoop();
+    if (opts.mode === 'wait') {
+      const target = playableFrom(tick, true);
+      if (api.playbackRange && (!target || target.r.start > api.playbackRange.endTick)) {
+        clearBarLoop();
+        highway.pop('No playable notes in this range', '#ffd582');
+      }
+      setWait(target);
+    } else api.tickPosition = tick;
+  }
+  function clearBarLoop() {
+    api.playbackRange = null;
+    opts.loop = false;
+    api.isLooping = false;
+    saveOpts();
+    syncTransport();
+  }
+  const roadMap = createRoadMap(ref.roadMap, {
+    seek: tick => { if (session.counting) session.prepare(); seekBar(tick); },
+    clear: () => { if (session.counting) session.prepare(); clearBarLoop(); },
+    loop: setLoop,
+  });
+  let savedRange;
+  let guideTrack = false;
+  const session = createSession(tb, {
+    opts,
+    ready: () => ready && !!timeline?.items.length,
+    pause: () => { api.pause(); closeAllPending(); highway.refresh(); },
+    play: () => api.play(),
+    wait: () => { if (!waitCur) startWait(); highway.refresh(); },
+    exit: () => setView('tab'),
+    settings: anchor => openPop(anchor,roadSettings),
+    guide: on => { guideTrack = on; applyMix(); },
+    metro: () => ref.metro.click(),
+    hear: () => ref.hear.click(),
+    skip: () => ref.skip.click(),
+    mode: m => { setMode(m); applyMix(); },
+    part: i => selectTrack(i,true),
+    level: setLevel,
+    speed: setSpeed,
+    reset: restartRun,
+    timing() {
+      const tick = api.tickPosition;
+      const ms = timeline.toMs(tick);
+      const beat = Math.max(340,Math.min(1100,(timeline.toMs(tick+960)-ms)*100/opts.speed));
+      return {ms,beat};
+    },
+    phrase(i = phraseAt(waitCur?.r.start ?? api.tickPosition)) {
+      const ps = timeline?.phrases;
+      if (!ps?.[i]) return;
+      const end = ps[i+1]?.tick ?? api.tickCache.masterBars.at(-1).end;
+      setLoop(ps[i].tick,end);
+    }
+  });
+  function restartRun() {
+    marks.clear();
+    resetStats();
+    highway.clearMarks();
+    seekBar(api.playbackRange?.startTick ?? 0);
+  }
+  function setLoop(startTick, endTick) {
+    if (!ready) return;
+    if (savedTab) session.prepare();
+    api.playbackRange = { startTick, endTick: endTick - 1 };
+    opts.loop = true;
+    api.isLooping = true;
+    saveOpts();
+    restartRun();
+    syncTransport();
+  }
+  function scoreRemaining() {
+    for (const p of pending.splice(0)) mark(p.exp.beat,'miss',p.tick);
+  }
+  function nextLap() {
+    if (savedTab && opts.mode === 'along') scoreRemaining();
+    finishPhrase();
+    if (!savedTab || !stats.total) return;
+    const pct = Math.round(100 * stats.hit/stats.total);
+    resetStats();
+    session.pass(pct);
+  }
+  function enterStage() {
+    savedTab = {mode:opts.mode,level:opts.level,speed:opts.speed,metro:opts.metro,countIn:opts.countIn,loop:opts.loop};
+    savedRange = api.playbackRange;
+    api.pause();
+    Object.assign(opts,{countIn:false,loop:!!savedRange,speed:80,level:4});
+    api.isLooping = opts.loop;
+    highway.setLevel(opts.level);
+    const parts = score.tracks.filter(hasTab);
+    if (!hasTab(track) && parts.length) selectTrack(parts[0].index);
+    session.open(ref.title.textContent,parts,track.index);
+    setMode('wait');
+    applyPlayer();
+    applyMix();
+    focusRoad(true);
+  }
+  function leaveStage() {
+    session.close();
+    api.pause();
+    Object.assign(opts,savedTab);
+    api.playbackRange = savedRange;
+    highway.setLevel(opts.level);
+    setMode(opts.mode);
+    applyPlayer();
+    savedTab = null;
+    applyMix();
+    renderTrackStrip();
+    focusRoad(false);
+  }
+  const roadDefaults = { look: 2, delay: 0, reverse: false, hints: true };
+  const road = Object.assign({}, roadDefaults, store.get('tabs.road', {}));
+  highway.configure(road);
+  function roadSettings(pop) {
+    pop.classList.add('road-settings');
+    pop.innerHTML = `<div class="road-head"><b>Highway</b><button class="btn btn-ghost">Reset</button></div>
+      <label>Look ahead <output></output><input type="range" name="look" min="1.5" max="4" step=".25"></label>
+      <label>Visual delay <output></output><input type="range" name="delay" min="-250" max="250" step="5"></label>
+      <small>Increase if the notes reach the strings before you hear them. Scoring stays unchanged.</small>
+      <label>Thin string on top<input type="checkbox" name="reverse"></label>
+      <label>Fingering and beat guides<input type="checkbox" name="hints"></label>`;
+    function sync() {
+      for (const input of pop.querySelectorAll('input')) {
+        if (input.type === 'checkbox') input.checked = road[input.name];
+        else {
+          input.value = road[input.name];
+          input.parentNode.querySelector('output').textContent = input.value + (input.name === 'look' ? ' s' : ' ms');
+        }
+      }
+      highway.configure(road);
+    }
+    for (const input of pop.querySelectorAll('input')) {
+      input.oninput = () => {
+        road[input.name] = input.type === 'checkbox' ? input.checked : input.valueAsNumber;
+        sync();
+      };
+      input.onchange = () => store.set('tabs.road', road);
+    }
+    pop.querySelector('button').onclick = () => {
+      Object.assign(road, roadDefaults);
+      sync();
+      store.set('tabs.road', road);
+    };
+    sync();
+  }
+  function focusRoad(on) {
+    closePop();
+    tb.classList.toggle('road-focus', on);
+    document.getElementById('zHighway').setAttribute('aria-pressed',on);
+    document.querySelector('[data-area="tabs"]').setAttribute('aria-pressed',!on && active);
+    placeHighway();
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && tb.classList.contains('road-focus') && !popFor &&
+        !document.querySelector('.modal-backdrop:not([hidden])')) session.key('escape',e);
+  }, true);
   /** Уровень сложности дороги: сколько нот показывать. «Играть вместе» и «Жди меня» ждут только видимые. */
   function setLevel(l) {
     opts.level = l;
@@ -754,16 +1116,14 @@ export function createTabs(root, { engine, store, chain }) {
     if (opts.mode === 'wait' && ready) startWait();
     syncTransport();
   }
-  ref.levels.addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (b) setLevel(+b.dataset.l);
-  });
   /** Время для дороги: последняя позиция плеера плюс сколько прошло с её прихода (сообщения идут неровно). */
   function hwClock() {
+    const preroll = session.clock();
+    if (preroll) return preroll;
     const toMs = timeline?.toMs;
     if (!toMs || !api) return { ms: 0, playing: false, speed: 1 };
     const speed = api.playbackSpeed || 1;
-    if (!playing) return { ms: toMs(api.tickPosition), playing: false, speed };
+    if (!playing) return { ms: toMs(waitCur?.r.start ?? api.tickPosition), playing: false, speed };
     if (!clockPos.moved) return { ms: toMs(clockPos.tick), playing: false, speed }; // отсчёт или начало игры
     return { ms: toMs(clockPos.tick) + Math.min(250, (performance.now() - clockPos.at) * speed), playing: true, speed };
   }
@@ -774,13 +1134,19 @@ export function createTabs(root, { engine, store, chain }) {
     if (!lookup || !track || lookup.masterBars?.[0]?.masterBar?.score !== score) return;
     timeline = buildTimeline(lookup, track);
     highway.setTimeline(timeline);
+    roadMap.setSong(lookup.masterBars, timeline.items);
+    roadMap.position(api.tickPosition);
+    roadMap.sync(opts.mode, api.playbackRange);
+    ref.roadMap.hidden = !highwayOn() || !timeline.items.length;
     loadPhraseLevels();
+    session.render();
     if (waitCur) highway.setWait(waitCur.exp.beat, waitCur.r.start);
   }
   const highwayOn = () => opts.view === 'highway' && !!score;
   function applyView() {
     const on = highwayOn();
     tb.classList.toggle('is-highway', on);
+    if (!on && tb.classList.contains('road-focus')) focusRoad(false);
     ref.hw.hidden = !on;
     ref.hwBtn.setAttribute('aria-pressed', opts.view === 'highway');
     if (on) placeHighway();
@@ -790,6 +1156,7 @@ export function createTabs(root, { engine, store, chain }) {
   }
   function setView(v) {
     // дороге нужно место: библиотека прячется, а после выхода возвращается, если была открыта
+    if (savedTab && v === 'tab') leaveStage();
     if (v === 'highway' && opts.view !== 'highway' && opts.lib) {
       opts.libBack = true;
       setLibOpen(false);
@@ -798,6 +1165,7 @@ export function createTabs(root, { engine, store, chain }) {
       setLibOpen(true);
     }
     opts.view = v;
+    if (v === 'highway' && score && !savedTab) enterStage();
     saveOpts();
     applyView();
     // лист снова виден — alphaTab дорисовывает его под нынешнюю ширину
@@ -818,37 +1186,45 @@ export function createTabs(root, { engine, store, chain }) {
 
   /** «Играть вместе» удобнее без своей партии: её сыграешь ты. */
   function muteOwnTrack() {
-    if (!track || mix.mute[track.index]) return;
+    if (savedTab || !track || mix.mute[track.index]) return;
     mix.mute[track.index] = true;
     saveMix();
     applyMix();
-    renderTrackBtn();
+    renderTrackStrip();
   }
 
   // ---------- гриф ----------
   let fb = null;
-  const fretFits = () => (track?.staves[0]?.tuning?.length || 0) === 6;
+
   function setupFretboard() {
     const show = opts.fret && !!track && !highwayOn(); // у дороги свой гриф
     tb.classList.toggle('has-fret', show);
     ref.fret.hidden = !show;
     ref.fretBtn.setAttribute('aria-pressed', !!opts.fret);
     if (!show) return;
-    if (!fretFits()) {
-      ref.fret.replaceChildren(el('p', 'tb-pop-note', 'The fretboard is shown for six-string tracks.'));
+    const staff = track.staves[0];
+    const tuning = Array.from(staff?.tuning || []).reverse();
+    if (staff?.isPercussion || tuning.length < 4 || tuning.length > 8) {
+      ref.fret.replaceChildren(el('p', 'tb-pop-note', 'Choose a guitar or bass part with 4–8 strings to see the fretboard.'));
       fb = null;
       return;
     }
-    if (!fb) {
+    if (!fb || fb.tuning.join() !== tuning.join()) {
       ref.fret.replaceChildren();
-      fb = new Fretboard(ref.fret, { frets: FRETS });
+      fb = new Fretboard(ref.fret, { frets: FRETS, tuning, onPick(s,f) {
+        engine.playNote(tuning[s] + f + (track.staves[0]?.capo || 0));
+        fb.flash(s,f);
+      }});
+      fb.svg.setAttribute('aria-label', tuning.length+'-string fretboard. Click to hear a note.');
+    } else {
+      fb.setMarkers([]);
     }
   }
   function showOnFret(notes, kind) {
     if (!fb || ref.fret.hidden) return;
     fb.setMarkers(
       notes
-        .filter((n) => n.string >= 1 && n.string <= 6 && n.fret <= FRETS && !n.isDead)
+        .filter((n) => n.string >= 1 && n.string <= fb.tuning.length && n.fret <= FRETS && !n.isDead)
         .map((n) => ({ s: n.string - 1, f: n.fret, kind: n.fret === 0 && kind === 'chord' ? 'open' : kind, label: n.fret ? String(n.fret) : undefined }))
     );
   }
@@ -894,9 +1270,9 @@ export function createTabs(root, { engine, store, chain }) {
   // Попадание, промах и нота, которую ждём, перекрашивают сами цифры на табе (они — <text> в SVG alphaTab).
   // Цифру находим по границам ноты; без цифры (ноты на нотном стане) остаются прежние точка и рамка.
   const DIGIT = {
-    hit: { fill: '#3fd39a', glow: 'drop-shadow(0 0 3px rgba(63, 211, 154, 0.75))' },
-    miss: { fill: '#ef6a6a', glow: 'drop-shadow(0 0 3px rgba(239, 106, 106, 0.7))' },
-    cur: { fill: '#a6a8ff', glow: 'drop-shadow(0 0 4px rgba(124, 127, 242, 0.95))' },
+    hit: { fill: '#99d9b0', glow: 'drop-shadow(0 0 3px rgba(63, 211, 154, 0.75))' },
+    miss: { fill: '#ed8d85', glow: 'drop-shadow(0 0 3px rgba(239, 106, 106, 0.7))' },
+    cur: { fill: '#ffd091', glow: 'drop-shadow(0 0 4px rgba(124, 127, 242, 0.95))' },
   };
   let digits = null; // [{ el, cx, cy }] цифр табулатуры в координатах листа; сбрасывается при перерисовке
   const painted = new Set();
@@ -953,9 +1329,10 @@ export function createTabs(root, { engine, store, chain }) {
     ref.marks.append(m);
   }
   /** tick — где доля игралась: у повторов одна доля стоит в нескольких местах песни (нужно дороге). */
-  function mark(beat, kind, tick) {
+  function mark(beat, kind, tick, delta) {
     marks.set(beat, kind);
     highway.mark(beat, kind, tick);
+    highway.feedback(kind, delta);
     notePhrase(kind, tick);
     stats.total++;
     if (kind === 'hit') {
@@ -972,8 +1349,7 @@ export function createTabs(root, { engine, store, chain }) {
     phraseRun.clear();
     phraseNow = -1;
     phraseLog = [];
-    hideSummary();
-    pending.length = 0;
+    recent.length = pending.length = 0;
     renderStats();
   }
   function renderStats() {
@@ -1037,35 +1413,20 @@ export function createTabs(root, { engine, store, chain }) {
       }
     }
     phraseLog.push({ i, text: ph.text, pct, level: opts.level === 5 ? phraseLevels[i] : opts.level });
-    if (highwayOn()) highway.pop(text, pct >= 90 ? '#3fd39a' : pct < 50 ? '#ef6a6a' : '#c9ccff');
+    if (highwayOn()) highway.pop(text, pct >= 90 ? '#3fd39a' : pct < 50 ? '#ef6a6a' : '#94daf8');
   }
   /** Итог песни поверх дороги: точность, лучшая серия и каждая часть (последний проход). */
-  let summary = null;
-  function hideSummary() {
-    summary?.remove();
-    summary = null;
-  }
   function showSummary() {
+    if (savedTab && opts.mode === 'along') scoreRemaining();
     finishPhrase();
-    hideSummary();
-    if (!highwayOn() || opts.mode === 'listen' || !stats.total) return;
-    const pct = Math.round((stats.hit / stats.total) * 100);
-    const last = new Map();
-    for (const r of phraseLog) last.set(r.i, r);
-    const box = el('div', 'hw-sum');
-    box.append(el('h3', '', 'Song complete'), el('div', 'hw-sum-pct', pct + ' %'), el('p', '', `${stats.hit} of ${stats.total} notes · best streak ${stats.best}`));
-    const list = el('div', 'hw-sum-list');
-    for (const r of [...last.values()].sort((a, b) => a.i - b.i)) {
-      const row = el('div', 'hw-sum-row' + (r.pct >= 90 ? ' is-good' : r.pct < 50 ? ' is-bad' : ''));
-      row.append(el('span', '', r.text), el('b', '', r.pct + ' %'), el('i', '', LEVELS[r.level - 1] || ''));
-      list.append(row);
+    if (savedTab) {
+      const pct = Math.round(100*stats.hit/Math.max(1,stats.total));
+      const parts = [...new Map(phraseLog.map(row => [row.i, row])).values()];
+      const text = stats.total
+        ? pct+'% accuracy   ·   '+stats.hit+' / '+stats.total+' beats   ·   Best streak '+stats.best
+        : 'Song complete';
+      session.finish(text,parts);
     }
-    if (list.childElementCount) box.append(list);
-    const close = el('button', 'btn btn-sm', 'Close');
-    close.addEventListener('click', hideSummary);
-    box.append(close);
-    ref.hw.append(box);
-    summary = box;
   }
 
   // ---------- «Играть вместе»: каждую долю ждём в окне вокруг её начала ----------
@@ -1073,6 +1434,7 @@ export function createTabs(root, { engine, store, chain }) {
   const recent = []; // недавно услышанные ноты { midi, t }
 
   function onPlayedBeat(beat) {
+    if (savedTab && !session.running()) return;
     if (beat?.voice?.bar?.staff?.track === track && opts.mode !== 'wait') showOnFret(beat.notes, 'chord');
     if (opts.mode !== 'along' || !playing) return;
     const now = performance.now();
@@ -1081,13 +1443,17 @@ export function createTabs(root, { engine, store, chain }) {
     if (!exp) return;
     const p = { exp, t: now, until: null, frames: 0, tick: clockPos.tick };
     // нота могла прозвучать чуть раньше курсора
-    if (recent.some((r) => now - r.t < EARLY_MS && matchNote(exp, r.midi) && !exp.template)) return hit(p);
+    const early = !exp.template && recent.findLast(r => now - r.t < EARLY_MS && matchNote(exp, r.midi));
+    if (early) {
+      recent.splice(recent.indexOf(early), 1);
+      return hit(p, early.t);
+    }
     pending.push(p);
   }
-  function hit(p) {
+  function hit(p, detectedAt) {
     const i = pending.indexOf(p);
     if (i >= 0) pending.splice(i, 1);
-    mark(p.exp.beat, 'hit', p.tick);
+    mark(p.exp.beat, 'hit', p.tick, detectedAt == null ? null : detectedAt - p.t);
   }
   function closeExpired(now) {
     for (let i = pending.length - 1; i >= 0; i--) {
@@ -1099,7 +1465,7 @@ export function createTabs(root, { engine, store, chain }) {
     }
   }
   function closeAllPending() {
-    pending.length = 0;
+    recent.length = pending.length = 0;
   }
   // окна долей закрывает свой таймер: на кадры анализа полагаться нельзя — без гитары их может не быть
   let ticker = null;
@@ -1145,6 +1511,7 @@ export function createTabs(root, { engine, store, chain }) {
     ref.expect.replaceChildren();
     if (waitCur) {
       const cur = waitCur;
+      if (highwayOn()) roadMap.position(cur.r.start);
       api.tickPosition = cur.r.start;
       // пауза доходит до движка с задержкой и может вернуть курсор на старое место — ставим его ещё раз
       setTimeout(() => waitCur === cur && !playing && (api.tickPosition = cur.r.start), 250);
@@ -1160,7 +1527,14 @@ export function createTabs(root, { engine, store, chain }) {
   function advanceWait(kind) {
     if (!waitCur) return;
     mark(waitCur.exp.beat, kind, waitCur.r.start);
-    setWait(playableFrom(waitCur.r.end));
+    let next = playableFrom(waitCur.r.end);
+    const range = opts.loop && api.playbackRange;
+    if (range && (!next || next.r.start > range.endTick)) {
+      nextLap();
+      next = playableFrom(range.startTick, true);
+      if (next && next.r.start > range.endTick) next = null;
+    }
+    setWait(next);
   }
   function jumpTo(beat) {
     const lookup = api?.tickCache;
@@ -1169,6 +1543,7 @@ export function createTabs(root, { engine, store, chain }) {
 
   // ---------- слух ----------
   function onNote(n) {
+    if (savedTab && !session.running()) return;
     const now = performance.now();
     ref.heard.textContent = midiName(n.midi);
     recent.push({ midi: n.midi, t: now });
@@ -1181,16 +1556,21 @@ export function createTabs(root, { engine, store, chain }) {
         if (x.exp.template || !matchNote(x.exp, n.midi) || now < x.t - EARLY_MS) continue;
         if (!best || Math.abs(now - x.t) < Math.abs(now - best.t)) best = x;
       }
-      if (best) hit(best);
+      if (best) {
+        recent.pop(); // An attack used now cannot also score the next repeated note.
+        hit(best, now);
+      }
     } else if (opts.mode === 'wait' && waitCur && !waitCur.exp.template && matchNote(waitCur.exp, n.midi)) {
       advanceWait('hit');
     }
   }
   function onOnset() {
+    if (savedTab && !session.running()) return;
     if (waitCur) waitCur.onset = true;
     for (const p of pending) p.onset = true;
   }
   function onFrame(frame) {
+    if (savedTab && !session.running()) return;
     if (frame.note == null) ref.heard.textContent = '—';
     if (opts.mode === 'wait' && waitCur?.exp.template && waitCur.onset) {
       waitCur.frames = chordScore(waitCur.exp) >= CHORD_SCORE ? waitCur.frames + 1 : 0;
@@ -1209,6 +1589,7 @@ export function createTabs(root, { engine, store, chain }) {
 
   // ---------- управление ----------
   function syncTransport() {
+    session.render();
     const wait = opts.mode === 'wait';
     tb.classList.toggle('is-wait', wait); // в «Жди меня» нужную ноту показывает рамка — линия курсора её только перечёркивает
     ref.start.hidden = wait;
@@ -1232,8 +1613,11 @@ export function createTabs(root, { engine, store, chain }) {
     // у дороги нет нот над табом, масштаба листа и отдельного грифа
     const hw = highwayOn();
     ref.profile.hidden = ref.zoomIn.hidden = ref.zoomOut.hidden = ref.fretBtn.hidden = hw;
-    ref.levels.hidden = !hw;
-    for (const b of ref.levels.children) b.setAttribute('aria-pressed', +b.dataset.l === opts.level);
+    ref.roadMap.hidden = !hw || !timeline?.items.length;
+    if (hw) {
+      roadMap.sync(opts.mode, api?.playbackRange);
+      roadMap.position(waitCur?.r.start ?? api?.tickPosition ?? 0);
+    }
     ref.profile.disabled = !!track && !hasTab(track);
     ref.profile.title = ref.profile.disabled ? 'This track has no tablature — it’s shown as notation' : 'Show notation above the tab (N)';
   }
@@ -1283,7 +1667,7 @@ export function createTabs(root, { engine, store, chain }) {
     ref.input.value = '';
   });
 
-  ref.trackBtn.addEventListener('click', () => score && openPop(ref.trackBtn, buildMixer));
+  ref.mixBtn.addEventListener('click', () => score && openPop(ref.mixBtn, buildMixer));
 
   ref.profile.addEventListener('click', () => {
     opts.profile = opts.profile === 'both' ? 'tab' : 'both';
@@ -1310,7 +1694,7 @@ export function createTabs(root, { engine, store, chain }) {
     marks.clear();
     resetStats();
     // стоп доходит до плеера не сразу и позиция ещё старая — ищем первую ноту от самого начала
-    if (opts.mode === 'wait') setWait(playableFrom(0, true));
+    if (opts.mode === 'wait') setWait(playableFrom(api.playbackRange?.startTick ?? 0, true));
     drawMarks();
   });
   ref.hear.addEventListener('click', () => waitCur && api.playBeat(waitCur.exp.beat));
@@ -1352,7 +1736,8 @@ export function createTabs(root, { engine, store, chain }) {
     } else {
       to = tick - b.start > (b.end - b.start) / 4 ? b.start : bars[Math.max(0, i - 1)].start;
     }
-    if (opts.mode === 'wait') setWait(playableFrom(to, true));
+    if (highwayOn()) seekBar(to);
+    else if (opts.mode === 'wait') setWait(playableFrom(to, true));
     else api.tickPosition = to;
   }
 
@@ -1428,6 +1813,7 @@ export function createTabs(root, { engine, store, chain }) {
 
   for (const k of ['loop', 'metro', 'countIn']) {
     ref[k].addEventListener('click', () => {
+      if (k === 'loop' && highwayOn() && opts.loop && api.playbackRange) return clearBarLoop();
       opts[k] = !opts[k];
       saveOpts();
       applyPlayer();
@@ -1525,6 +1911,8 @@ export function createTabs(root, { engine, store, chain }) {
 
   return {
     setActive(on) {
+      if (!on) launchRoad = false;
+      if (!on && savedTab) setView('tab');
       active = on;
       highway.setActive(on && highwayOn());
       if (!on) {
@@ -1541,6 +1929,7 @@ export function createTabs(root, { engine, store, chain }) {
     /** Для проверок. */
     /** Горячие клавиши экрана (k — из app.js: 'space', 'left', 'ctrl+o'…). true — клавиша обработана. */
     onKey(k, e) {
+      if (session.key(k,e)) return true;
       if (k === 'ctrl+o') {
         ref.input.click();
         return true;
@@ -1596,6 +1985,28 @@ export function createTabs(root, { engine, store, chain }) {
     },
     get api() {
       return api;
+    },
+    search() {
+      if (!engine.isNative) return ref.open.focus();
+      if (!opts.lib) setLibOpen(true);
+      const input = ref.lib.querySelector('.lb-search input');
+      input.focus();
+      input.select();
+    },
+    showScore() {
+      launchRoad = false;
+      if (savedTab) setView('tab');
+      ref.empty.querySelector('p').textContent = 'Drag a tab here or choose one from your library.';
+    },
+    openHighway() {
+      if (savedTab) return;
+      if (score) setView('highway');
+      else {
+        if (engine.isNative) setLibOpen(true);
+        ref.open.focus();
+        ref.empty.querySelector('p').textContent = 'Choose a song or open a tab to start Highway.';
+        launchRoad = true;
+      }
     },
     get highway() {
       return highway;

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-250 -250 500 500">
+ <defs>
+  <linearGradient id="metal" x1=".1" y1="0" x2=".8" y2="1">
+   <stop stop-color="#161919"/><stop offset=".12" stop-color="#808481"/><stop offset=".23" stop-color="#343835"/><stop offset=".5" stop-color="#121414"/><stop offset=".81" stop-color="#646765"/><stop offset=".95" stop-color="#232725"/>
+  </linearGradient>
+  <radialGradient id="cone" cx=".64" cy=".68" r=".67">
+   <stop stop-color="#07090a"/><stop offset=".32" stop-color="#333834"/><stop offset=".68" stop-color="#222624"/><stop offset="1" stop-color="#060908"/>
+  </radialGradient>
+  <radialGradient id="roll">
+   <stop offset=".74" stop-color="#060706"/><stop offset=".79" stop-color="#262926"/><stop offset=".82" stop-color="#090b0a"/><stop offset=".88" stop-color="#373a38"/><stop offset=".92" stop-color="#191d1b"/><stop offset=".975" stop-color="#070908"/><stop offset="1" stop-color="#262b28"/>
+  </radialGradient>
+  <radialGradient id="dome" cx=".32" cy=".18" r=".87">
+   <stop stop-color="#686e69"/><stop offset=".27" stop-color="#373b39"/><stop offset=".72" stop-color="#191d1a"/><stop offset="1" stop-color="#050705"/>
+  </radialGradient>
+  <pattern id="mesh" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+   <path stroke="#000" stroke-width=".8" d="M0 1h3M1 0v3"/><path stroke="#fff" stroke-width=".25" d="M0 2h3"/>
+  </pattern>
+  <filter id="pulp"><feTurbulence type="fractalNoise" baseFrequency=".67" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+  <clipPath id="disk"><circle r="242"/></clipPath>
+  <g id="bolt">
+   <circle cy="-226" r="10" fill="#080908" stroke="#555b55"/>
+   <circle cy="-226" r="7" fill="url(#metal)" stroke="black" stroke-width="2"/>
+   <path d="M-4 -226l2 -3.5h4l2 3.5-2 3.5h-4Z" fill="#060706"/>
+   <path d="M-7 -239h14" stroke="#c5ff31" stroke-width="2"/>
+  </g>
+  <g id="pair"><use href="#bolt"/><use href="#bolt" transform="rotate(45)"/></g>
+ </defs>
+ <circle r="246" fill="#121513" stroke="#060807" stroke-width="3"/>
+ <circle r="243" fill="url(#metal)" stroke="#8c9189"/>
+ <circle r="238" fill="#1c201e" stroke="#040605" stroke-width="3"/>
+ <circle r="222" stroke="#363a37" fill="none" stroke-width="19" stroke-dasharray="1 2"/>
+ <circle r="208" fill="url(#roll)" stroke="#070808" stroke-width="5"/>
+ <circle r="205" fill="none" stroke="#747773" stroke-opacity=".6"/>
+ <circle r="162" fill="url(#cone)" stroke="#0c0e0c" stroke-width="4"/>
+ <g fill="none" stroke="#090b09" stroke-width="2" opacity=".78">
+  <circle r="149"/><circle r="144"/><circle r="139"/><circle r="134"/><circle r="129"/><circle r="124"/><circle r="119"/><circle r="114"/><circle r="109"/><circle r="104"/><circle r="99"/><circle r="94"/>
+ </g>
+ <circle r="82" fill="#050705" stroke="#42453f" stroke-width="1.5"/>
+ <circle r="75" fill="url(#dome)" stroke="url(#metal)" stroke-width="2"/>
+ <circle r="74" fill="url(#mesh)" opacity=".64"/>
+ <g clip-path="url(#disk)"><rect x="-250" y="-250" width="500" height="500" filter="url(#pulp)" opacity=".14"/></g>
+ <use href="#pair"/><use href="#pair" transform="rotate(90)"/><use href="#pair" transform="rotate(180)"/><use href="#pair" transform="rotate(270)"/>
+ <path d="M-33 17 -16 -17h12l-17 34zm18 0 17-34h12L-3 17zm18 0 17-34h12L15 17z" fill="#b0ca90"/>
+</svg>

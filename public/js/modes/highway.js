@@ -3,7 +3,7 @@
 // Время — часы плеера alphaTab (тик → мс по темпу песни, с повторами), попадания и промахи приходят
 // из «Играть вместе» и «Жди меня» и хранятся у каждого прохода ноты отдельно (повторы, петля).
 /** Цвет струны: от шестой к первой (как ряды табулатуры, только в цвете). */
-const STRING_COLORS = ['#f0565b', '#f2a31b', '#e8d44d', '#22c08a', '#38bdf8', '#9c7bf6'];
+const STRING_COLORS = ['#f19487', '#edbf87', '#e5d992', '#94daf8', '#a4ddc1', '#bdaef5'];
 
 /**
  * Камера и вид дороги. look — сколько секунд песни видно вперёд: две секунды — ноты летят быстро и стоят далеко
@@ -14,7 +14,7 @@ const STRING_COLORS = ['#f0565b', '#f2a31b', '#e8d44d', '#22c08a', '#38bdf8', '#
  */
 export const TUNE = { look: 2, farScale: 0.4, pitch: 26, yaw: 4, top: 0.68, bot: 0.88, far: 0.12 };
 const PAST = 0.35; // сколько секунд нота ещё видна после струн
-const OFFSET_MS = 0; // поправка на задержку звука табов: больше нуля — ноты долетают позже
+
 // ширина кадра — по разбросу нот: ноты в маленькой области — камера ближе (MIN_WIN ладов, ближе — теряется, что
 // происходит), разбросаны по грифу — дальше (до MAX_WIN, почти весь гриф). Меняется только при смене места и плавно
 const MIN_WIN = 13;
@@ -111,13 +111,17 @@ function marks(n, beat) {
 }
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-/** Название, если в файле его нет: пауэр-аккорд (квинта, можно с октавой) — «E5»; остальное без названия. */
+// Infer only unambiguous root-position shapes when the score has no chord label.
 export function chordName(group) {
   const midis = group.filter((it) => !it.dead).map((it) => it.midi).filter((m) => m != null);
   if (midis.length < 2) return '';
   const root = Math.min(...midis);
   const rel = new Set(midis.map((m) => (m - root) % 12));
-  return rel.size === 2 && rel.has(0) && rel.has(7) ? NAMES[root % 12] + '5' : '';
+  const suffix = {
+    '0,7':'5', '0,4,7':'', '0,3,7':'m', '0,2,7':'sus2', '0,5,7':'sus4',
+    '0,4,7,10':'7', '0,3,7,10':'m7', '0,4,7,11':'maj7'
+  }[[...rel].sort((a,b)=>a-b).join(',')];
+  return suffix == null ? '' : NAMES[root % 12]+suffix;
 }
 
 /**
@@ -130,6 +134,14 @@ export function buildTimeline(lookup, track) {
   const strings = track?.staves?.[0]?.tuning?.length || 6;
   const out = { items: [], chords: [], bars: [], sections: [], strings, toMs, tab: hasTab(track) };
   if (!lookup || !track) return out;
+  out.tuning = Array.from(track.staves[0]?.tuning || []).reverse();
+  // Project beat divisions through the same tempo map as notes, including repeated bars.
+  out.beats = [];
+  for (const mb of lookup.masterBars || []) {
+    const unit = QUARTER * 4 / (mb.masterBar?.timeSignatureDenominator || 4);
+    const count = Math.min(64, mb.masterBar?.timeSignatureNumerator || 4);
+    for (let i = 1; i < count && mb.start + unit * i < mb.end; i++) out.beats.push(toMs(mb.start + unit * i));
+  }
   out.bars = (lookup.masterBars || []).map((mb) => toMs(mb.start));
   // части песни (Intro, Verse…) — подписью над дорогой
   out.sections = (lookup.masterBars || []).filter((mb) => mb.masterBar?.section?.text).map((mb) => ({ ms: toMs(mb.start), tick: mb.start, text: mb.masterBar.section.text.trim() }));
@@ -397,7 +409,7 @@ export function handAt(tl, ms) {
  * части, а справа гриф к корпусу: дорога подходит к нотам наискось, как в игре с места гитариста. Если ноты вида
  * шире — кадр по центру. Переезд плавный.
  */
-export function cameraAt(tl, ms, width) {
+export function cameraAt(tl, ms, width, look = TUNE.look) {
   // на узком окне ладов в кадре чуть больше: иначе соседние лады совсем пропадают
   const base = width && width < 900 ? MIN_WIN + 1 : MIN_WIN;
   const h = handAt(tl, ms);
@@ -408,7 +420,7 @@ export function cameraAt(tl, ms, width) {
   // ноты следующего места уже летят по дороге — камера едет к ним заранее, а не догоняет, когда их пора играть:
   // кадр захватывает и их (если вместе не шире 16 ладов), а если место далеко — переезжает туда за 1,2 с до первой ноты
   const nx = vs[vs.indexOf(cur) + 1];
-  if (nx && cur !== vs[vs.length - 1] && nx.ms - ms < TUNE.look * 1000 + 300) {
+  if (nx && cur !== vs[vs.length - 1] && nx.ms - ms < look * 1000 + 300) {
     const uL = Math.min(L, nx.L);
     const uR = Math.max(R, nx.R);
     if (uR - uL <= 16) [L, R] = [uL, uR];
@@ -431,11 +443,36 @@ function el(tag, cls) {
  * @param {HTMLElement} host
  * @param {{ getClock: () => { ms: number, playing: boolean, speed: number }, getStats?: () => { streak: number } }} o
  */
-export function createHighway(host, { getClock, getStats }) {
+export function createHighway(host, { getClock, getStats, getRange, getTitle }) {
   const cv = el('canvas', 'hw-canvas');
   const msg = el('div', 'hw-note');
   msg.hidden = true;
-  host.replaceChildren(cv, msg);
+  const cue = el('aside','z-cue');
+  cue.innerHTML = '<h2></h2><small></small><strong></strong><b></b><progress max="1" aria-label="Song progress"></progress>';
+  const [song,part,noteName,frets,progress] = cue.children;
+  let lastCue, lastProgress = -1;
+  host.replaceChildren(cue, cv, msg);
+  function updateCue(notes, now) {
+    const item = notes[0];
+    const ratio = Math.max(0,Math.min(1,now/(tl.phrases?.at(-1)?.end || 1)));
+    if (Math.abs(lastProgress-ratio)>.001 || ratio===0 && lastProgress!==0) progress.value = lastProgress = ratio;
+    const key = notes.map(it=>it.tick+'-'+it.s).join(',');
+    if (lastCue === key) return;
+    lastCue = key;
+    const phrase = tl.phrases?.[item?.sec];
+    part.textContent = phrase?.text || '';
+    if (!item) {
+      noteName.textContent = '—';
+      frets.textContent = 'Rest';
+      return;
+    }
+    const pitch = it => NAMES[tl.tuning[it.s]%12] || '';
+    const chord = notes.length > 1;
+    noteName.textContent = chord ? item.chord?.name || 'Chord' : pitch(item);
+    noteName.classList.toggle('chord',chord);
+    frets.textContent = chord ? notes.map(it=>pitch(it)+it.f).join(' · ') : item.f ? 'Fret '+item.f : 'Open';
+    if (!chord) part.textContent += (part.textContent ? '   /   ' : '')+'String '+(tl.strings-item.s);
+  }
   const ctx = cv.getContext('2d');
 
   let tl = { items: [], chords: [], bars: [], strings: 6, tab: false };
@@ -459,6 +496,11 @@ export function createHighway(host, { getClock, getStats }) {
   let H = 0;
   let dpr = 1;
   let streakShown = 0;
+  let lookAhead = TUNE.look;
+  let delayMs = 0;
+  let reversed = false;
+  let guides = true;
+  let verdict = null;
   // после перемотки, начала петли или «Жди меня» первый аккорд серии повторов показывается целиком (плитки и название):
   // иначе посреди серии видны одни пустые рамки и непонятно, что играть
   let fullChord = null;
@@ -466,7 +508,7 @@ export function createHighway(host, { getClock, getStats }) {
   let geo = null; // геометрия последнего кадра — по ней искры встают точно на струну
 
   function resize() {
-    const r = host.getBoundingClientRect();
+    const r = cv.getBoundingClientRect();
     const d = Math.min(2, window.devicePixelRatio || 1);
     if (Math.round(r.width) === W && Math.round(r.height) === H && d === dpr) return;
     W = Math.round(r.width);
@@ -530,11 +572,11 @@ export function createHighway(host, { getClock, getStats }) {
         else hi = mid;
       }
     }
-    const v = hi / TUNE.look;
+    const v = hi / lookAhead;
     const S0 = F / dist; // масштаб у грифа (для размеров надписей)
     /** Нота на струне u за d секунд до неё (пролетевшая остаётся на струне). */
     const P = (fx, u, d) => proj(xw(fx), yOf(u), Math.max(d, 0) * v);
-    return { n, look: TUNE.look, g, M, top, fw, xw, yOf, proj, P, v, S0, gap: gapPx, camX: C[0], uOf: (s) => n - 1 - s };
+    return { n, look: lookAhead, g, M, top, fw, xw, yOf, proj, P, v, S0, gap: gapPx, camX: C[0], uOf: (s) => reversed ? s : n - 1 - s };
   }
 
   /** Первый индекс ноты, которая начинается не раньше ms. */
@@ -587,7 +629,7 @@ export function createHighway(host, { getClock, getStats }) {
     const h = handAt(tl, now);
     hand.ta = h.a - 1;
     hand.tb = h.b;
-    const v = cameraAt(tl, now, W);
+    const v = cameraAt(tl, now, W, lookAhead);
     cam.tw = v.w;
     cam.tx = v.x;
     if (fast) {
@@ -605,7 +647,7 @@ export function createHighway(host, { getClock, getStats }) {
     const dt = lastFrame ? Math.min(0.1, (t - lastFrame) / 1000) : 0;
     lastFrame = t;
     const clk = getClock();
-    const target = clk.ms - OFFSET_MS;
+    const target = clk.ms - (clk.playing ? delayMs * clk.speed : 0);
     if (clk.playing) {
       // свои часы идут плавно, а сообщения плеера только подправляют их (они приходят неровно)
       // и идут только вперёд: мелкие поправки назад не дёргают ноты, назад — только перемотка
@@ -615,7 +657,7 @@ export function createHighway(host, { getClock, getStats }) {
       else shown = Math.max(shown, predicted + err * 0.08);
     } else {
       const d = target - shown;
-      if (d < -250 || d > 6000) jump(target);
+      if (d < -250 || d > 6000 || (wait && Math.abs(d)>1 && (d<0 || d>lookAhead*900))) jump(target);
       else {
         if (Math.abs(d) > 300 && !wait) markFull(target); // перемотка на паузе: дорога доедет плавно
         // «Жди меня»: дорога плавно подъезжает к следующей ноте (и встаёт точно на место, без хвоста)
@@ -634,7 +676,7 @@ export function createHighway(host, { getClock, getStats }) {
     cam.moving = cam.x !== cam.tx || cam.w !== cam.tw || hand.a !== hand.ta || hand.b !== hand.tb;
     const easing = Math.abs(target - shown) > 1;
     const pulse = mode === 'wait' && wait && t - lastDraw > 50; // мигание ждущей ноты — не чаще 20 раз в секунду
-    if (dirty || clk.playing || easing || cam.moving || sparks.length || pops.length || pulse) {
+    if (dirty || clk.playing || easing || cam.moving || sparks.length || pops.length || verdict || pulse) {
       const t0 = performance.now();
       draw(dt, t);
       perf.ms += performance.now() - t0;
@@ -676,42 +718,69 @@ export function createHighway(host, { getClock, getStats }) {
 
     // ближайшая доля (то, что играть следующим): её лады подсвечиваются на дороге и на грифе (у глушёных — нет)
     const nextNotes = [];
-    for (let i = lowerBound(now - 60); i < tl.items.length; i++) {
+    const range = getRange?.();
+    const cueTime = wait ? tl.toMs(wait.tick) : now;
+    for (let i = lowerBound(cueTime - 60); i < tl.items.length; i++) {
       const it = tl.items[i];
-      if (it.ms > now + 1300) break;
-      if (it.state || !vis(it) || it.dead) continue;
+      if (it.ms > cueTime + 1300) break;
+      if (range && (it.tick<range.startTick || it.tick>range.endTick)) continue;
+      if (wait && it.tick !== wait.tick) continue;
+      if ((it.state && !wait) || !vis(it) || it.dead) continue;
       if (nextNotes.length && it.tick !== nextNotes[0].tick) break;
       nextNotes.push(it);
     }
+    updateCue(nextNotes,now);
     const nextD = nextNotes.length ? Math.max(0, (nextNotes[0].ms - now) / 1000) : 9;
     const nextOn = Math.max(0, 1 - nextD / 1.3); // 0 — далеко, 1 — у грифа
 
     // ---------- дорога ----------
     const F0 = (fx, z) => proj(xw(fx), 0, z);
     const floor = (a, b, z0 = 0, z1 = zFar) => poly([F0(a, z0), F0(b, z0), F0(b, z1), F0(a, z1)]);
-    ctx.fillStyle = 'rgba(14, 15, 24, 0.7)';
+    const road = ctx.createLinearGradient(0, H * TUNE.far, 0, H * TUNE.top);
+    road.addColorStop(0, '#273540');
+    road.addColorStop(.4, '#192127');
+    road.addColorStop(1, '#101316');
+    ctx.fillStyle = road;
     floor(L0 - 2, R0 + 2);
-    // где стоит рука, видно по ярким цифрам ладов под грифом: границ диапазона на дороге и грифе нет — дорога не пестрит
+    ctx.fillStyle = 'rgba(145,216,250,.085)';
+    floor(hand.a, hand.b);
+    ctx.strokeStyle = 'rgba(145,216,250,.45)';
+    ctx.lineWidth = 1.4;
+    for (const edge of [hand.a, hand.b]) line(F0(edge, 0), F0(edge, zFar));
     // дорожка следующей ноты
     if (nextOn > 0) {
-      ctx.fillStyle = `rgba(150, 160, 255, ${(0.22 * nextOn).toFixed(3)})`;
-      for (const it of nextNotes) if (it.f > 0) floor(it.f - 1, it.f);
+      ctx.globalAlpha = 0.18 * nextOn;
+      for (const it of nextNotes) {
+        ctx.fillStyle = pal[it.s];
+        if (it.f > 0) floor(it.f - 1, it.f);
+      }
+      ctx.globalAlpha = 1;
     }
-    ctx.strokeStyle = 'rgba(130, 140, 255, 0.22)';
+    ctx.strokeStyle = 'rgba(171, 201, 220, 0.23)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let f = L0 - 2; f <= R0 + 2; f++) path(F0(f, 0), F0(f, zFar));
     ctx.stroke();
-    // такты — поперечные линии
-    ctx.strokeStyle = 'rgba(200, 205, 255, 0.14)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (const b of tl.bars) {
-      const d = (b - now) / 1000;
-      if (d < 0.05 || d > look) continue;
-      path(F0(L0 - 2, d * v), F0(R0 + 2, d * v));
+    // Only visit the visible beats even on long songs.
+    function divisions(times, major) {
+      let lo = 0, hi = times.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (times[mid] < now) lo = mid + 1;
+        else hi = mid;
+      }
+      ctx.strokeStyle = major ? '#e6f2fd88' : '#eff8ff29';
+      ctx.lineWidth = major ? 2 : 1;
+      ctx.beginPath();
+      for (let i = lo; i < times.length && times[i] <= lastMs; i++) {
+        const z = (times[i] - now) * v / 1000;
+        path(F0(L0 - 2, z), F0(R0 + 2, z));
+      }
+      ctx.stroke();
+      return lo;
     }
-    ctx.stroke();
+    if (guides) divisions(tl.beats || [], false);
+    const bar = divisions(tl.bars, true);
     // номера ладов с метками посреди дороги
     ctx.font = '700 13px system-ui, sans-serif';
     ctx.fillStyle = 'rgba(160, 200, 255, 0.45)';
@@ -727,6 +796,7 @@ export function createHighway(host, { getClock, getStats }) {
     // сколько держать аккорд, показывают рейки на дороге (ниже)
     for (let i = first; i < tl.items.length && tl.items[i].ms <= lastMs; i++) {
       const it = tl.items[i];
+      if (range && (it.tick<range.startTick || it.tick>range.endTick)) continue;
       if (!vis(it) || it.dead || it.state === 'miss') continue;
       const slide = !!it.slide && it.f > 0;
       const endMs = slide ? it.slide.endMs ?? it.endMs : it.endMs;
@@ -756,7 +826,11 @@ export function createHighway(host, { getClock, getStats }) {
 
     // ---------- гриф: стенка поперёк экрана, толстая струна вверху ----------
     const B = (fx, y) => proj(xw(fx), y, 0);
-    ctx.fillStyle = '#15161f';
+    const wood = ctx.createLinearGradient(0, H * .62, 0, H * .93);
+    wood.addColorStop(0, '#313b42');
+    wood.addColorStop(.55, '#21282e');
+    wood.addColorStop(1, '#111416');
+    ctx.fillStyle = wood;
     poly([B(bx0, 0), B(bx1, 0), B(bx1, top), B(bx0, top)]);
     // верхний край грифа — светлая кромка
     ctx.strokeStyle = 'rgba(200, 205, 255, 0.3)';
@@ -801,16 +875,33 @@ export function createHighway(host, { getClock, getStats }) {
       line(B(bx0, y), B(bx1, y));
     }
     ctx.globalAlpha = 1;
+    // String names sit on the projected strings, even when the order is reversed.
+    if (guides && geo.gap >= 12) {
+      ctx.font = `700 ${Math.min(14, Math.floor(geo.gap * .75))}px system-ui`;
+      for (let s = 0; s < n; s++) {
+        const y = yOf(uOf(s));
+        const a = B(bx0, y), b = B(bx1, y);
+        const sy = a[1] + (19 - a[0]) * (b[1] - a[1]) / (b[0] - a[0]);
+        const lit = nextNotes.some(it => it.s === s);
+        const h = Math.min(19, geo.gap * .87);
+        ctx.fillStyle = lit ? pal[s] : '#0d101a';
+        ctx.beginPath();
+        ctx.roundRect(3, sy - h / 2, 32, h, 4);
+        ctx.fill();
+        ctx.fillStyle = lit ? '#080a12' : pal[s];
+        ctx.fillText(NAMES[tl.tuning?.[s] % 12] || String(n - s), 19, sy);
+      }
+    }
     // номера ладов под грифом: зона руки — светлые, лад следующей ноты — цветом струны (размер не меняется)
     const nextFret = new Map(nextNotes.filter((x) => x.f > 0).map((x) => [x.f, pal[x.s]]));
     const rz = Math.round(Math.max(16, Math.min(26, H * 0.032)));
-    // жёлтые со свечением: в зоне руки — ярко, остальные приглушённо; лад следующей ноты — чуть крупнее
-    ctx.shadowColor = 'rgba(255, 196, 40, 0.85)';
+    // Текущая позиция светлая, следующая нота — цветом струны.
     for (let f = Math.max(1, L0); f <= R0; f++) {
       const inHand = f > hand.a + 0.5 && f < hand.b + 0.5;
       const next = nextOn > 0.2 && nextFret.get(f);
       ctx.font = `800 ${next ? Math.round(rz * 1.2) : rz}px system-ui, sans-serif`;
-      ctx.fillStyle = inHand || next ? '#ffd23f' : 'rgba(255, 210, 63, 0.4)';
+      ctx.fillStyle = next || (inHand ? '#94daf8' : '#a6aeb4');
+      ctx.shadowColor = next || '#74bddd';
       ctx.shadowBlur = inHand || next ? (next ? 14 : 9) : 0;
       const [x, y] = B(f - 0.5, 0);
       ctx.fillText(String(f), x, y + rz * 0.95);
@@ -858,12 +949,13 @@ export function createHighway(host, { getClock, getStats }) {
     for (const pass of [0, 1]) {
       for (let i = end - 1; i >= first; i--) {
         const it = tl.items[i];
+        if (range && (it.tick<range.startTick || it.tick>range.endTick)) continue;
         if ((it.f === 0) !== (pass === 0) || !vis(it)) continue;
         const d = (it.ms - now) / 1000;
         if (d < -PAST || d > look) continue;
         let alpha = d > look - 0.35 ? (look - d) / 0.35 : d < 0 ? Math.max(0, 1 + d / PAST) : 1; // вдали ноты проявляются
         if (it.state === 'hit' && d < 0) alpha *= 0.25; // сыгранная нота рассыпается искрами
-        if (alpha <= 0.02 || (it.rep && emptyRep(it.chord))) continue; // повтор аккорда — только пустая рамка (ниже)
+        if (alpha <= 0.02) continue;
         const u = uOf(it.s);
         const shrink = d < 0 ? 1 + d * 1.2 : 1;
         const color = it.state === 'miss' ? '#5b5f70' : pal[it.s];
@@ -966,6 +1058,12 @@ export function createHighway(host, { getClock, getStats }) {
         ctx.lineWidth = 1.2;
         poly(front, true);
         poly([F01, F11, T1, T0], true);
+        // Keep the number readable when the neck hides the end of the stem.
+        if (guides && d <= .35 && !it.dead && !it.harm && it.finger == null && h >= 10) {
+          ctx.font = `800 ${Math.min(17, Math.round(h * .92))}px system-ui`;
+          ctx.fillStyle = '#0a0c15';
+          ctx.fillText(String(it.f), x, y, w * .9);
+        }
         if (it.dead) cross(x, y, Math.min(h * 0.38, w * 0.2), '#e6e8f0');
         if (it.harm) {
           // флажолет — кольцо, у искусственного — золотое
@@ -1005,6 +1103,7 @@ export function createHighway(host, { getClock, getStats }) {
     let ringing = null;
     for (let ci = tl.chords.length - 1; ci >= 0; ci--) {
       const c = tl.chords[ci];
+      if (range && (c.tick<range.startTick || c.tick>range.endTick)) continue;
       if (c.ms > lastMs) continue;
       if (c.ms < now - 20000) break;
       const d = (c.ms - now) / 1000;
@@ -1037,10 +1136,10 @@ export function createHighway(host, { getClock, getStats }) {
         if (z1 > z) {
           const missed = items.some((it) => it.state === 'miss');
           ctx.globalAlpha = 0.06;
-          ctx.fillStyle = '#c9ccff';
+          ctx.fillStyle = '#94daf8';
           floor(fx1, fx2, z, z1);
           ctx.globalAlpha = missed ? 0.3 : 0.75;
-          ctx.strokeStyle = missed ? '#6b6f80' : '#c9ccff';
+          ctx.strokeStyle = missed ? '#6b6f80' : '#94daf8';
           ctx.lineWidth = 2.5;
           ctx.beginPath();
           path(F0(fx1, z), F0(fx1, z1));
@@ -1066,10 +1165,10 @@ export function createHighway(host, { getClock, getStats }) {
       const kk = A[2] / S0;
       alpha *= 0.45 + 0.55 * Math.min(1, kk); // дальние рамки бледнее — не заслоняют ноты
       ctx.globalAlpha = alpha * (empty ? 0.16 : 0.05);
-      ctx.fillStyle = missed ? '#5b5f70' : '#c9ccff';
+      ctx.fillStyle = missed ? '#5b5f70' : '#94daf8';
       poly([A, B2, C2, D]);
       ctx.globalAlpha = alpha * (empty ? 0.9 : 0.7);
-      ctx.strokeStyle = missed ? '#6b6f80' : empty ? '#c9ccff' : 'rgba(214, 218, 255, 0.85)';
+      ctx.strokeStyle = missed ? '#6b6f80' : empty ? '#94daf8' : 'rgba(214, 218, 255, 0.85)';
       ctx.lineWidth = empty ? Math.max(1.5, 2.5 * kk) : Math.max(1.2, 2 * kk);
       ctx.beginPath();
       if (empty) {
@@ -1260,7 +1359,7 @@ export function createHighway(host, { getClock, getStats }) {
     }
     /** «!» — в прошлом проходе петли здесь был промах. */
     function badge(x, y, r) {
-      ctx.fillStyle = '#ef6a6a';
+      ctx.fillStyle = '#ff7047';
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
@@ -1299,6 +1398,29 @@ export function createHighway(host, { getClock, getStats }) {
     }
     ctx.globalAlpha = 1;
 
+    // Upcoming fingering, with each string in its own colour.
+    if (guides && W > 520) {
+      ctx.textAlign = 'left';
+      ctx.font = '700 12px system-ui';
+      ctx.fillStyle = '#cad5db';
+      const measure = tl.bars[bar] === now ? bar + 1 : Math.max(1, bar);
+      ctx.fillText('BAR  ' + measure, 18, 22, 70);
+      ctx.textAlign = 'center';
+    }
+    if (verdict && t >= verdict.until) verdict = null;
+    if (mode !== 'listen') {
+      const stats = getStats?.();
+      ctx.textAlign = 'right';
+      ctx.font = '700 17px system-ui';
+      ctx.fillStyle = '#f3f6ed';
+      ctx.fillText(stats?.total ? Math.round(100 * stats.hit / stats.total) + '%' : '—', W - 16, 22);
+      if (verdict) {
+        ctx.fillStyle = verdict.color;
+        ctx.font = '800 15px system-ui';
+        ctx.fillText(verdict.text, W - 16, 52);
+      }
+      ctx.textAlign = 'center';
+    }
     // часть песни сейчас и следующая, если она близко
     let cur = null;
     let next = null;
@@ -1309,28 +1431,29 @@ export function createHighway(host, { getClock, getStats }) {
         break;
       }
     }
-    if (cur || next) {
+    if ((cur || next) && (!guides || W > 1050 || nextNotes.length < 4)) {
       ctx.font = '700 13px system-ui, sans-serif';
       ctx.fillStyle = 'rgba(230, 232, 240, 0.55)';
       const soon = next && next.ms - now < 4000 ? '   →  ' + next.text : '';
-      ctx.fillText((cur ? cur.text : '') + soon, W / 2, 22);
+      ctx.fillText((cur ? cur.text : '') + soon, W / 2, 22, W * .28);
     }
 
     // серия попаданий
     const streak = mode !== 'listen' ? getStats?.()?.streak || 0 : 0;
     if (streak >= 2) {
-      ctx.textAlign = 'left';
-      ctx.fillStyle = streak >= 10 ? '#3fd39a' : 'rgba(230, 232, 240, 0.75)';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = streak >= 10 ? '#94daf8' : 'rgba(230, 232, 240, 0.75)';
       ctx.font = '800 22px system-ui, sans-serif';
-      ctx.fillText('×' + streak, W - 90, 26);
+      ctx.fillText('×' + streak, W - 100, 22);
       ctx.font = '600 11px system-ui, sans-serif';
       ctx.fillStyle = 'rgba(230, 232, 240, 0.5)';
-      ctx.fillText('in a row', W - 90, 46);
+      ctx.fillText('in a row', W - 100, 43);
       ctx.textAlign = 'center';
     }
+    if (!streak) streakShown = 0;
     if (streak >= 10 && streak % 10 === 0 && streak !== streakShown) {
       streakShown = streak;
-      pops.push({ x: W / 2, y: H * 0.3, text: `${streak} in a row!`, life: 1.2, color: '#3fd39a', size: 22 });
+      pops.push({ x: W / 2, y: H * 0.3, text: `${streak} in a row!`, life: 1.2, color: '#94daf8', size: 22 });
     }
 
     /** Многоугольник по точкам [x, y]: залить или обвести. */
@@ -1373,7 +1496,7 @@ export function createHighway(host, { getClock, getStats }) {
         const v = 90 + Math.random() * 190;
         sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: 0.45 + Math.random() * 0.25, color: pal[it.s] });
       }
-    } else pops.push({ x, y: y - geo.gap * 0.7, text: '×', life: 0.6, color: '#ef6a6a', size: 18 });
+    } else pops.push({ x, y: y - geo.gap * 0.7, text: '×', life: 0.6, color: '#ff7047', size: 18 });
   }
 
   function note(text) {
@@ -1382,6 +1505,20 @@ export function createHighway(host, { getClock, getStats }) {
   }
 
   return {
+    configure({ look, delay, reverse, hints }) {
+      lookAhead = Math.max(1.5, Math.min(4, Number(look) || TUNE.look));
+      delayMs = Math.max(-250, Math.min(250, Number(delay) || 0));
+      reversed = !!reverse;
+      guides = hints !== false;
+      dirty = true;
+    },
+    feedback(kind, delta) {
+      if (!active || mode === 'listen') return;
+      const text = kind !== 'hit' ? 'MISS' : delta == null ? 'HIT' :
+        Math.abs(delta) <= 55 ? 'ON TIME' : delta < 0 ? 'EARLY' : 'LATE';
+      verdict = { text, color: kind !== 'hit' ? '#ff8491' : Math.abs(delta || 0) > 55 ? '#ffd582' : '#63edbd', until: performance.now() + 540 };
+      dirty = true;
+    },
     setActive(on) {
       active = on;
       if (on && !raf) {
@@ -1396,6 +1533,10 @@ export function createHighway(host, { getClock, getStats }) {
     /** Новая песня или дорожка. */
     setTimeline(t) {
       tl = t;
+      song.textContent = getTitle?.() || '';
+      lastCue = null;
+      cue.hidden = !t.tab || !t.items.length;
+      verdict = null;
       phraseLevels = [];
       markFull(shown); // новая дорожка с середины песни: первый аккорд — целиком
       pal = palette(t.strings);
@@ -1434,7 +1575,7 @@ export function createHighway(host, { getClock, getStats }) {
       return ticks.size;
     },
     /** Надпись над дорогой (итог части, смена уровня). */
-    pop(text, color = '#c9ccff') {
+    pop(text, color = '#94daf8') {
       pops.push({ x: W / 2, y: H * 0.3, text, life: 2.2, color, size: 20 });
       dirty = true;
     },
@@ -1458,6 +1599,7 @@ export function createHighway(host, { getClock, getStats }) {
       this.clearMarks();
     },
     clearMarks() {
+      verdict = null;
       for (const it of tl.items) it.state = it.prevMiss = null;
       sparks.length = pops.length = 0;
       streakShown = 0;

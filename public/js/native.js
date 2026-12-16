@@ -86,7 +86,7 @@ class NativeEngine {
   onMessage(m) {
     switch (m.t) {
       case 'frame': {
-        this.meters = { inPk: m.inPk || 0, outPk: m.outPk || 0, cpu: m.cpu || 0, callbacks: m.cb || 0 };
+        this.meters = { inPk: m.inPk || 0, outPk: m.outPk || 0, cpu: m.cpu || 0, profile: m.profile, callbacks: m.cb || 0 };
         if (m.fault && !this.audio.error) {
           // обработка звука упала — показываем причину, а не молчим
           this.audio = { ...this.audio, error: 'Audio processing failed: ' + m.fault.split('\n')[0] };

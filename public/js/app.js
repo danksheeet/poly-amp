@@ -1,7 +1,8 @@
 // Оболочка приложения: разделы Play и Tabs, тюнер, подключение звука, индикаторы, метроном.
 import { engine, isNative } from './engine.js';
 import { store } from './store.js';
-import { noteName, noteOctave } from './music.js';
+import { describeBlock } from './rig/info.js';
+import { smoothMeter } from './meter.js';
 import { createChain } from './chain.js';
 import { START_CHAIN } from './blocks.js';
 import { createSettings } from './settings.js';
@@ -36,31 +37,46 @@ const views = {
   play: createRig($('view-play'), deps),
   tabs: createTabs($('view-tabs'), deps),
 };
-const areaButtons = [...document.querySelectorAll('.area')]; // один ряд разделов: Play · Tabs
+const areaButtons = [...document.querySelectorAll('[data-area]')]; // один ряд разделов: Play · Tabs
 let current = null;
 
+function closeHeaderPanels() {
+  if (!mPop.hidden) setMetroPop(false);
+  if (!mixPop.hidden) setMix(false);
+  if (loadPop.matches(':popover-open')) loadPop.hidePopover();
+}
+
 function show(id) {
+  closeHeaderPanels();
   if (!views[id]) id = isNative ? 'play' : 'tabs';
+  if (id === 'tabs') views.tabs.showScore();
   current = id;
   document.documentElement.dataset.view = id; // по нему «Play» и табы растягиваются на всё окно
   // у табов свой клик метронома, нижней панели там нет — общий метроном не должен тикать невидимым
-  if (id === 'tabs' && engine.metro.running) $('mToggle').click();
-  for (const b of areaButtons) b.setAttribute('aria-pressed', b.dataset.area === id);
+  if (id === 'tabs') {
+    if (engine.metro.running) $('mToggle').click();
+  }
   // сначала выключаем остальные экраны, потом включаем нужный: общие ресурсы (спектр для аккордов) не выключатся соседом
   for (const k in views) {
     $('view-' + k).hidden = k !== id;
     if (k !== id) views[k].setActive(false);
   }
   views[id].setActive(true);
-  $('heard').classList.toggle('is-idle', id === 'tabs'); // у табов свой индикатор
+  for (const b of areaButtons) b.setAttribute('aria-pressed', b.dataset.area === id);
   store.set('view', id);
 }
 for (const b of areaButtons) b.addEventListener('click', () => show(b.dataset.area));
+
+$('zHighway').onclick = () => {
+  if (current !== 'tabs') show('tabs');
+  views.tabs.openHighway();
+};
 
 // ---------- тюнер: открывается поверх любой области ----------
 const tuner = createTuner($('tunerBody'), deps);
 const tunerModal = $('tunerModal');
 function setTuner(open) {
+  if (open) closeHeaderPanels();
   tunerModal.hidden = !open;
   tuner.setActive(open);
   $('tunerBtn').setAttribute('aria-pressed', open);
@@ -73,6 +89,7 @@ document.addEventListener('keydown', (e) => e.key === 'Escape' && !tunerModal.hi
 // ---------- поддержать автора: звезда на GitHub, криптоадреса с копированием ----------
 const supportModal = $('supportModal');
 function setSupport(open) {
+  if (open) closeHeaderPanels();
   supportModal.hidden = !open;
   $('supportBtn').setAttribute('aria-pressed', open);
 }
@@ -153,6 +170,8 @@ const dbText = (v) => {
   const a = Math.abs(v);
   return (v > 0 ? '+' : v < 0 ? '−' : '') + (a % 1 ? a.toFixed(1) : a) + ' dB';
 };
+// ползунки в dB идут шагом 0.1 (плавно), а около 0 dB ручка прилипает к нулю
+const snapDb = (v) => (Math.abs(v) <= 0.4 ? 0 : Math.round(v * 10) / 10);
 // громкость табов живёт у табов (сохраняется в их настройках), остальное — общие уровни движка
 const MIX = [
   { name: 'Master', hint: 'everything', level: 'master.level', mute: 'master.mute' },
@@ -183,44 +202,59 @@ for (const r of MIX) {
   }
   const input = document.createElement('input');
   input.type = 'range';
-  Object.assign(input, r.tabs || r.scale ? { min: 0, max: 100, step: r.tabs ? 5 : 1 } : { min: -40, max: 6, step: 0.5 });
+  input.className = 'range-fill';
+  const pct = !!(r.tabs || r.scale);
+  Object.assign(input, pct ? { min: 0, max: 100, step: 1 } : { min: -40, max: 6, step: 0.1 });
   input.setAttribute('aria-label', r.name + ' volume');
-  input.addEventListener('input', () => {
-    if (r.tabs) views.tabs.setVolume(+input.value);
-    else chain.setGlobal(r.level, r.scale ? input.value / r.scale : +input.value, 'mix');
+  const home = pct ? (r.tabs ? 100 : 80) : 0; // двойной клик возвращает сюда
+  input.title = `Double-click: ${pct ? home + ' %' : '0 dB'}`;
+  const setRow = (v) => {
+    if (r.tabs) views.tabs.setVolume(v);
+    else chain.setGlobal(r.level, r.scale ? v / r.scale : v, 'mix');
     syncMix();
-  });
+  };
+  input.addEventListener('input', () => setRow(pct ? +input.value : snapDb(+input.value)));
+  input.addEventListener('dblclick', () => setRow(home));
   const out = document.createElement('output');
   row.append(label, mute, input, out);
   $('mixRows').append(row);
   mixRows.push({ r, row, mute, input, out });
 }
+// у ползунков громкости дорожка слева от ручки залита цветом (--v в style.css)
+const fillRange = (i) => i.style.setProperty('--v', ((i.value - i.min) / (i.max - i.min)) * 100 + '%');
 function syncMix() {
   for (const { r, row, mute, input, out } of mixRows) {
     const v = r.tabs ? views.tabs.volume : chain.global(r.level) * (r.scale || 1);
     const muted = !!r.mute && chain.global(r.mute) > 0.5;
     input.value = v;
+    fillRange(input);
     out.textContent = muted ? 'Muted' : r.tabs || r.scale ? Math.round(v) + ' %' : dbText(v);
     row.classList.toggle('is-muted', muted);
     mute.setAttribute('aria-pressed', muted);
   }
   const muted = chain.global('master.mute') > 0.5;
   msVol.value = chain.global('master.level');
+  fillRange(msVol);
   $('msVal').textContent = muted ? 'Muted' : dbText(chain.global('master.level'));
   master.classList.toggle('is-muted', muted);
   msMute.setAttribute('aria-pressed', muted);
   msMute.title = (muted ? 'Turn the sound back on' : 'Mute all sound') + ' (0)';
 }
-msVol.addEventListener('input', () => {
-  chain.setGlobal('master.level', +msVol.value, 'master');
+function setMaster(v) {
+  chain.setGlobal('master.level', v, 'master');
   if (chain.global('master.mute') > 0.5) chain.setGlobal('master.mute', 0, 'master'); // повёл ползунок — значит, хочет слышать
-});
+  syncMix(); // ручка встаёт на итоговое значение (прилипла к 0 dB — тоже)
+}
+msVol.addEventListener('input', () => setMaster(snapDb(+msVol.value)));
+msVol.addEventListener('dblclick', () => setMaster(0));
+msVol.title = 'Master volume: everything the app plays (double-click: 0 dB)';
 msMute.addEventListener('click', toggleMasterMute);
 function toggleMasterMute() {
   chain.setGlobal('master.mute', chain.global('master.mute') > 0.5 ? 0 : 1, 'master');
 }
 chain.on((what) => what === 'global' && syncMix());
 function setMix(open) {
+  if (open) closeHeaderPanels();
   mixPop.hidden = !open;
   msOpen.setAttribute('aria-expanded', open);
   if (open) syncMix(); // громкость табов могли поменять на их экране
@@ -234,6 +268,7 @@ syncMix();
 // ---------- горячие клавиши ----------
 const keysModal = $('keysModal');
 function setKeys(open) {
+  if (open) closeHeaderPanels();
   keysModal.hidden = !open;
   $('keysBtn').setAttribute('aria-pressed', open);
 }
@@ -268,6 +303,12 @@ window.addEventListener(
     const k = combo(e);
     if (!k) return;
     const t = e.target instanceof Element ? e.target : document.body;
+    if (k==='ctrl+f' && !document.querySelector('.modal-backdrop:not([hidden]), .road-focus')) {
+      if (current==='play') views.play.search();
+      else views.tabs.search();
+      e.preventDefault();
+      return;
+    }
     // в полях ввода клавиши — для текста
     if (t.closest('textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
     if (t.matches('input') && !/^(range|checkbox|radio|button)$/.test(t.type)) return;
@@ -313,6 +354,7 @@ function globalKey(k, e) {
       return true;
     case 'ctrl+,':
       if (!settings) return false;
+      closeHeaderPanels();
       settings.open();
       return true;
     case 'g':
@@ -336,22 +378,62 @@ function globalKey(k, e) {
 }
 
 // ---------- индикаторы входа ----------
-const heard = $('heard');
-const heardNote = $('heardNote');
 const meterFill = $('meterFill');
-let heardText = '—';
+// полоска уровня входа: сразу на пик, вниз плавно, не чаще 30 раз в секунду (иначе дрожит)
+const showLevel = smoothMeter((v) => (meterFill.style.transform = `scaleX(${v})`), { fall: 0.5 });
 
-engine.on('frame', (frame) => {
-  meterFill.style.transform = `scaleX(${frame.level.toFixed(3)})`;
-  const text = frame.note == null ? '—' : noteName(frame.note) + noteOctave(frame.note);
-  if (text !== heardText) {
-    heardText = text;
-    heardNote.textContent = text;
-    heard.classList.toggle('is-on', frame.note != null);
+const cpuValue = $('audioCpu').querySelector('b');
+const loadPop = $('loadPop');
+let profile;
+function renderLoad() {
+  const a = engine.audio;
+  if (!a.open || !loadPop.matches(':popover-open')) return;
+  $('loadDevice').textContent = a.driver;
+  $('loadDevice').title = a.driver;
+  const list = $('loadRows');
+  if (!profile) {
+    $('loadTime').textContent = 'Measuring audio processing time...';
+    $('loadTotal').textContent = '';
+    list.replaceChildren();
+    return;
   }
+  const { cpu, costs } = profile;
+  const budget = 1000 * a.bufferSize / a.sampleRate;
+  $('loadTotal').textContent = Math.round(cpu * 100) + '%';
+  $('loadTotal').classList.toggle('over', cpu >= 1);
+  $('loadTime').textContent = (cpu * budget).toFixed(2) + ' ms of ' + budget.toFixed(2) + ' ms per buffer';
+  const rows = chain.blocks().map((b, i) => ({
+    index: String(i + 1).padStart(2, '0'),
+    name: describeBlock(b, engine).title,
+    cost: costs.get(b.id) || 0,
+    off: !b.on || views.play.bypass
+  }));
+  const other = Math.max(0, cpu - rows.reduce((sum, r) => sum + r.cost, 0));
+  rows.push({ index: '', name: 'Mix & audio I/O', cost: other });
+  rows.sort((a, b) => b.cost - a.cost);
+  const fragment = document.createDocumentFragment();
+  for (const { index, name, cost, off } of rows) {
+    const row = document.createElement('div');
+    row.innerHTML = '<small></small><span></span><i></i><b></b>';
+    row.children[0].textContent = index;
+    row.children[1].textContent = name;
+    row.title = name + ' - ' + (cost * budget).toFixed(3) + ' ms';
+    row.style.setProperty('--share', Math.min(100, cost * 100) + '%');
+    row.lastChild.textContent = off ? 'Off' : (cost * 100).toFixed(1) + '%';
+    fragment.append(row);
+  }
+  list.replaceChildren(fragment);
+}
+engine.on('frame', (frame) => {
+  showLevel(frame.level);
   // выход у самого верха (работает ограничитель) — мастер подсвечивается красным
   const m = engine.meters;
   if (isNative && m) {
+    if (m.profile) {
+      profile = { cpu: m.cpu, costs: new Map(m.profile) };
+      cpuValue.textContent = Math.round(m.cpu * 100);
+      renderLoad();
+    }
     if (m.outPk > 0.97) clipUntil = performance.now() + 1200;
     master.classList.toggle('is-hot', performance.now() < clipUntil);
   }
@@ -368,8 +450,19 @@ else setupWeb();
 function setupNative() {
   settings = createSettings($('settings'), deps);
   const chip = $('audioChip');
+  const format = $('audioFormat');
+  const latency = $('audioLatency');
   chip.hidden = false;
-  chip.addEventListener('click', () => settings.open());
+  chip.addEventListener('click', () => {
+    setMix(false);
+    setMetroPop(false);
+    if (!engine.audio.open) settings.open();
+  });
+  loadPop.addEventListener('toggle', renderLoad);
+  $('loadSettings').onclick = () => {
+    loadPop.hidePopover();
+    settings.open();
+  };
   notice.querySelector('div').innerHTML =
     '<strong>Audio is not set up.</strong> Open “Audio settings” and choose your audio interface driver.';
   notice.hidden = true;
@@ -378,15 +471,24 @@ function setupNative() {
     const a = engine.audio;
     if (a.open) {
       const lat = ((a.inputLatency + a.outputLatency) / a.sampleRate) * 1000;
-      // в узком окне название драйвера прячется (оно остаётся в подсказке)
-      chip.innerHTML = `<i class="dot"></i><span class="chip-drv">${a.driver} · </span>${(a.sampleRate / 1000).toString()} kHz · ${a.bufferSize} · ${lat.toFixed(1)} ms`;
-      chip.title = `${a.driver} — audio settings (Ctrl+,)`;
-      chain.sync(); // движок перезапустился — напоминаем ему цепочку и уровни
+      format.textContent = `${a.sampleRate / 1000} kHz · ${a.bufferSize} samples`;
+      latency.textContent = `${lat.toFixed(1)} ms`;
+      chip.title = `${a.driver} - Audio CPU breakdown`;
+      chip.setAttribute('popovertarget', 'loadPop');
+      chain.sync();
     } else {
-      chip.innerHTML = `<i class="dot off"></i>${a.error ? 'Audio error' : 'Audio off'} — set up`;
-      chip.title = 'Audio settings (Ctrl+,)';
+      profile = null;
+      cpuValue.textContent = '0';
+      loadPop.hidePopover();
+      chip.removeAttribute('popovertarget');
+      format.textContent = '';
+      latency.textContent = a.error ? 'Audio error' : 'Audio off';
+      chip.title = 'Set up audio (Ctrl+,)';
     }
+    $('audioCpu').hidden = !a.open;
+    chip.querySelector('.dot').classList.toggle('off', !a.open);
     chip.classList.toggle('is-error', !a.open);
+    chip.setAttribute('aria-label', chip.title);
     notice.hidden = a.open;
     errorBox.hidden = !a.error;
     errorBox.textContent = a.error || '';
@@ -395,8 +497,18 @@ function setupNative() {
   // громкость клика и нот-подсказок — в окошке метронома; громкость и mute гитары — в микшере мастера
   const mVol = $('mVol');
   mVol.value = chain.global('synth.level') * 100;
-  mVol.addEventListener('input', () => chain.setGlobal('synth.level', mVol.value / 100, 'metro'));
-  chain.on((what, d) => what === 'global' && d.name === 'synth.level' && d.source !== 'metro' && (mVol.value = d.value * 100));
+  const showLevel = () => { $('mLevel').value = mVol.value + '%'; };
+  showLevel();
+  mVol.addEventListener('input', () => {
+    showLevel();
+    chain.setGlobal('synth.level', mVol.value / 100, 'metro');
+  });
+  chain.on((what, d) => {
+    if (what === 'global' && d.name === 'synth.level' && d.source !== 'metro') {
+      mVol.value = d.value * 100;
+      showLevel();
+    }
+  });
 
   engine.start();
 }
@@ -511,18 +623,20 @@ const mBeats = $('mBeats');
 const mBpm = $('mBpm');
 const mRange = $('mRange');
 const mSig = $('mSig');
+const tempoField = $('mBpmBig');
 
 function setBpm(v) {
   metro.bpm = Math.max(40, Math.min(220, Math.round(v)));
   mBpm.textContent = metro.bpm;
-  $('mBpmBig').textContent = metro.bpm;
+  tempoField.value = metro.bpm;
   mRange.value = metro.bpm;
+  mRange.setAttribute('aria-valuetext', metro.bpm + ' BPM');
   store.set('bpm', metro.bpm);
   if (metro.running) metro.apply();
 }
 function setBeats(n) {
   metro.beats = n;
-  mSig.value = n;
+  for (const button of mSig.children) button.setAttribute('aria-pressed', +button.dataset.beats === n);
   $('mSigLabel').textContent = n === 6 ? '6/8' : n + '/4';
   mBeats.replaceChildren(...Array.from({ length: n }, () => document.createElement('i')));
   store.set('beats', n);
@@ -531,32 +645,67 @@ function setBeats(n) {
 metro.onBeat = (b) => {
   const dot = mBeats.children[b];
   if (!dot) return;
-  dot.classList.add('on');
+  for (const beat of mBeats.children) beat.classList.toggle('on', beat === dot);
   dot.classList.toggle('first', b === 0);
-  setTimeout(() => dot.classList.remove('on'), 110);
 };
 mToggle.addEventListener('click', () => {
   if (metro.running) metro.stop();
   else metro.start();
-  mToggle.textContent = metro.running ? '■' : '▶';
+  $('mRun').textContent = metro.running ? 'Stop' : 'Start';
+  mToggle.setAttribute('aria-pressed', metro.running);
+  mToggle.title = (metro.running ? 'Stop' : 'Start') + ' the metronome (M)';
+  if (!metro.running) for (const beat of mBeats.children) beat.classList.remove('on');
   mToggle.setAttribute('aria-label', metro.running ? 'Stop the metronome' : 'Start the metronome');
   $('metroTop').classList.toggle('is-on', metro.running);
 });
 // окошко с темпом, размером и Tap — под кнопкой метронома в шапке
 const mPop = $('mPop');
 function setMetroPop(open) {
+  if (open) closeHeaderPanels();
+  if (!open && document.activeElement === tempoField) tempoField.blur();
   mPop.hidden = !open;
   $('mOpen').setAttribute('aria-expanded', open);
 }
 $('mOpen').addEventListener('click', () => setMetroPop(mPop.hidden));
 document.addEventListener('pointerdown', (e) => !mPop.hidden && !$('metroTop').contains(e.target) && setMetroPop(false));
-document.addEventListener('keydown', (e) => e.key === 'Escape' && !mPop.hidden && setMetroPop(false));
+function closeMetro() {
+  setMetroPop(false);
+  $('mOpen').focus();
+}
+$('mClose').onclick = closeMetro;
+$('mRun').onclick = () => mToggle.click();
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !mPop.hidden) closeMetro();
+});
+function applyTempo() {
+  const v = tempoField.value.trim();
+  if (/^[0-9]+$/.test(v) && +v !== metro.bpm) setBpm(+v);
+  else tempoField.value = metro.bpm;
+}
+tempoField.onfocus = () => tempoField.select();
+tempoField.onblur = applyTempo;
+tempoField.onkeydown = e => {
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    applyTempo();
+    setBpm(metro.bpm + (e.key === 'ArrowUp' ? 1 : -1));
+    tempoField.select();
+    return;
+  }
+  if (e.key === 'Enter' || e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') tempoField.value = metro.bpm;
+    else applyTempo();
+    mRange.focus();
+  }
+};
 $('mMinus').addEventListener('click', () => setBpm(metro.bpm - 5));
 $('mPlus').addEventListener('click', () => setBpm(metro.bpm + 5));
 mRange.addEventListener('input', () => setBpm(+mRange.value));
-mSig.addEventListener('change', () => {
-  mSig.blur(); // выбрал размер — горячие клавиши снова работают
-  setBeats(+mSig.value);
+mSig.addEventListener('click', e => {
+  const button = e.target.closest('[data-beats]');
+  if (button) setBeats(+button.dataset.beats);
 });
 $('mTap').addEventListener('click', () => {
   const bpm = metro.tap();
@@ -564,6 +713,43 @@ $('mTap').addEventListener('click', () => {
 });
 setBpm(store.get('bpm', 90));
 setBeats(store.get('beats', 4));
+
+// Keep keyboard navigation inside the visible dialog and return it to the opener.
+const focusables = 'button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]';
+const dialogControls = modal => [...modal.querySelectorAll(focusables)].filter(el=>el.getClientRects().length);
+let previousControl = null;
+function rememberControl(e) {
+  if (!(e.target instanceof Element) || e.target.closest('.modal-backdrop')) return;
+  const control = e.target.closest(focusables);
+  if (control?.getClientRects().length) previousControl = control;
+}
+document.addEventListener('click',rememberControl,true);
+document.addEventListener('focusin',rememberControl);
+for (const modal of document.querySelectorAll('.modal-backdrop')) {
+  new MutationObserver(()=>{
+    if (!modal.hidden) {
+      if (!modal.contains(document.activeElement)) {
+        if (document.activeElement.matches(focusables)) previousControl = document.activeElement;
+        dialogControls(modal)[0]?.focus({preventScroll:true});
+      }
+    } else if (!document.querySelector('.modal-backdrop:not([hidden])') &&
+      (modal.contains(document.activeElement) || document.activeElement===document.body)) {
+      previousControl?.focus({preventScroll:true});
+    }
+  }).observe(modal,{attributes:true,attributeFilter:['hidden']});
+}
+document.addEventListener('keydown',e=>{
+  if (e.key !== 'Tab') return;
+  const modal = document.querySelector('.modal-backdrop:not([hidden])');
+  if (!modal) return;
+  const controls = dialogControls(modal);
+  if (!controls.length) return;
+  const first = controls[0], last = controls.at(-1);
+  if (!modal.contains(e.target) || e.target === (e.shiftKey ? first : last)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
+},true);
 
 // ---------- старт ----------
 show(store.get('view', isNative ? 'play' : 'tabs'));

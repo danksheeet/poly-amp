@@ -4,54 +4,65 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Poly Amp</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 27.3 9.500v13L16 29 4.700 22.500v-13z' fill='%235b5bd6' stroke='%235b5bd6' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M8.500 16h3l2.200-5.500 4.600 11 2.200-5.500h3' fill='none' stroke='%23fff' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 32'%3E%3Cpath fill='%2394daf8' d='M0 30 13 2h8L8 30zm11 0L24 2h8L19 30zm11 0L35 2h8L30 30z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/zurich.css">
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <svg viewBox="0 0 32 32" aria-hidden="true">
-        <defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b5bd6"/><stop offset="1" stop-color="#a877f5"/></linearGradient></defs>
-        <path d="M16 3 27.3 9.5v13L16 29 4.7 22.5v-13z" fill="url(#brandGrad)" stroke="url(#brandGrad)" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M8.5 16h3l2.2-5.5 4.600 11 2.2-5.5h3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <span>Poly Amp</span>
+    <div class="z-navigation">
+      <div class="brand">
+        <svg viewBox="0 0 44 32" aria-hidden="true"><path fill="currentColor" d="M0 30 13 2h8L8 30zm11 0L24 2h8L19 30zm11 0L35 2h8L30 30z"/></svg>
+        <span>Poly Amp</span>
+      </div>
+
+      <nav class="areas" aria-label="App sections">
+        <button class="area" data-area="play" title="Sound (Ctrl+1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4m4-9v14m4-12v10m4-14v18m4-12v6"/></svg>Sound</button>
+        <button class="area" data-area="tabs" title="Tabs (Ctrl+2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18M7 4v16M16 4v16"/></svg>Tabs</button>
+        <button class="area" id="zHighway" title="Play the selected tab in 3D (H)">Highway</button>
+      </nav>
     </div>
 
-    <nav class="areas" aria-label="App sections">
-      <button class="area" data-area="play" title="Play (Ctrl+1)">Play</button>
-      <button class="area" data-area="tabs" title="Tabs (Ctrl+2)">Tabs</button>
-    </nav>
-
     <div class="input">
-      <button class="btn keys-btn" id="keysBtn" title="Keyboard shortcuts (F1)" aria-label="Keyboard shortcuts">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.5 10h1M10 10h1M13.5 10h1M17 10h.5M6.5 13.5h1M9.5 14h5M17 13.5h.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-      </button>
-      <button class="btn support-btn" id="supportBtn" title="Support Poly Amp">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="currentColor"/></svg>
-        <span>Support</span>
-      </button>
+      <div class="z-transport" role="group" aria-label="Metronome, tuner and master volume">
       <div class="metro-top" id="metroTop">
-        <button class="mt-play" id="mToggle" aria-label="Start the metronome" title="Metronome: start or stop (M)">▶</button>
-        <div class="metro-beats" id="mBeats" aria-hidden="true"></div>
-        <button class="mt-open" id="mOpen" aria-haspopup="true" aria-expanded="false" title="Metronome: tempo, beats, tap">
-          <output id="mBpm">90</output><small>BPM</small><span class="mt-sig" id="mSigLabel">4/4</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <button class="mt-play" id="mToggle" aria-label="Start the metronome" aria-pressed="false" title="Start the metronome (M)">
+          <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 24 10 4h6l6 20ZM6 19h14"/>
+            <path class="mt-arm" d="M13 19 24 5M17 9l5 4" stroke-width="2.4"/>
+          </svg>
+        </button>
+        <button class="mt-open" id="mOpen" aria-haspopup="dialog" aria-controls="mPop" aria-expanded="false" title="Metronome settings">
+          <span class="mt-display"><span id="mBpm">90</span><small>BPM</small><span class="mt-sig" id="mSigLabel">4/4</span>
+            <span class="metro-beats" id="mBeats" aria-hidden="true"></span>
+          </span>
+          <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div class="mt-pop" id="mPop" role="dialog" aria-label="Metronome" hidden>
-          <div class="mt-row"><button class="btn btn-ghost btn-sq" id="mMinus" aria-label="Slower" title="Slower (−)">−</button><div class="mt-big"><output id="mBpmBig">90</output><small>BPM</small></div><button class="btn btn-ghost btn-sq" id="mPlus" aria-label="Faster" title="Faster (+)">+</button></div>
+          <div class="mt-row mt-heading"><b>Metronome</b><button id="mClose" aria-label="Close metronome settings">×</button></div>
+          <div class="mt-row">
+            <button class="mt-step" id="mMinus" aria-label="Slower by 5 BPM">−5</button>
+            <label class="mt-value"><input id="mBpmBig" type="text" maxlength="3" inputmode="numeric" autocomplete="off" aria-label="Tempo in BPM, 40 to 220" title="Type 40–220 BPM"><small>BPM</small></label>
+            <button class="mt-step" id="mPlus" aria-label="Faster by 5 BPM">+5</button>
+          </div>
           <input type="range" id="mRange" min="40" max="220" value="90" aria-label="Tempo">
-          <div class="mt-row"><span class="mt-lbl">Beats</span><select id="mSig" class="select" aria-label="Time signature"><option value="2">2/4</option><option value="3">3/4</option><option value="4" selected>4/4</option><option value="6">6/8</option></select><button class="btn btn-ghost mt-tap" id="mTap">Tap</button></div>
-          <div class="mt-row native-only"><span class="mt-lbl">Volume</span><input type="range" id="mVol" min="0" max="100" value="80" title="Volume of the metronome and reference notes" aria-label="Metronome volume"></div>
+          <div class="mt-row"><span class="mt-lbl">Meter</span>
+            <div id="mSig" role="group" aria-label="Time signature">
+              <button data-beats="2">2/4</button><button data-beats="3">3/4</button><button data-beats="4">4/4</button><button data-beats="6">6/8</button>
+            </div>
+          </div>
+          <label class="mt-row native-only"><span class="mt-lbl">Volume</span><input type="range" id="mVol" min="0" max="100" value="80" title="Volume of the metronome and reference notes"><output id="mLevel" for="mVol"></output></label>
+          <div class="mt-row mt-actions"><button id="mTap">Tap tempo</button><button id="mRun">Start</button></div>
         </div>
       </div>
-      <button class="btn tuner-btn" id="tunerBtn" title="Open the tuner (T)">Tuner</button>
+      <button class="btn tuner-btn" id="tunerBtn" title="Open the tuner (T)"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 2v9a5 5 0 0 0 10 0V2M12 16v7"/></svg>Tuner</button>
       <div class="master" id="master">
         <button class="ms-mute" id="msMute" aria-pressed="false" aria-label="Mute all sound" title="Mute all sound (0)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.3h3.3L11.5 5.3v13.4l-4.7-4H3.5z" fill="currentColor"/><path class="ms-waves" d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="ms-x" d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
         <span class="ms-label">Master</span>
         <div class="ms-track">
-          <input type="range" id="msVol" min="-40" max="6" step="0.5" value="0" aria-label="Master volume" title="Master volume: everything the app plays">
+          <input type="range" class="range-fill" id="msVol" min="-40" max="6" step="0.1" value="0" aria-label="Master volume" title="Master volume: everything the app plays">
         </div>
         <button class="ms-open" id="msOpen" aria-haspopup="true" aria-expanded="false" title="Mix: master, guitar, metronome and tabs">
           <span id="msVal">0 dB</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -62,10 +73,29 @@
           <p class="mix-note native-only">Guitar and metronome play through your audio interface, tabs through the Windows default output.</p>
         </div>
       </div>
+      <button id="audioChip" class="audio-chip" title="Audio settings (Ctrl+,)" hidden>
+        <i class="dot"></i>
+        <span class="audio-stats">
+          <span id="audioFormat"></span>
+          <span class="audio-readings"><span id="audioLatency">Audio settings</span><span id="audioCpu" hidden>CPU <b>0</b>%</span></span>
+        </span>
+      </button>
+      <section id="loadPop" popover aria-label="Audio processing load">
+        <div class="load-head"><strong>Audio CPU</strong><b id="loadTotal"></b></div>
+        <div id="loadTime"></div>
+        <div id="loadRows"></div>
+        <footer><span id="loadDevice"></span><button id="loadSettings">Audio settings</button></footer>
+      </section>
+      <div class="header-actions">
+        <button class="btn keys-btn" id="keysBtn" aria-controls="keysModal" aria-pressed="false" title="Keyboard shortcuts (F1)" aria-label="Keyboard shortcuts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.5 10h1M10 10h1M13.5 10h1M17 10h.5M6.5 13.5h1M9.5 14h5M17 13.5h.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+        <button class="btn support-btn" id="supportBtn" aria-label="Support Poly Amp" aria-controls="supportModal" aria-pressed="false" title="Support Poly Amp">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="currentColor"/></svg>
+        </button>
+      </div>
+      </div>
       <div class="hear-slot">
-        <div class="heard" id="heard" title="The note the app hears right now">
-          <span class="heard-label">hearing</span><span class="heard-note" id="heardNote">—</span>
-        </div>
         <div class="meter" title="Guitar input level"><div class="meter-fill" id="meterFill"></div></div>
       </div>
       <select id="deviceSelect" class="select" aria-label="Audio input" hidden></select>
@@ -73,7 +103,6 @@
         <button data-v="1">Input 1</button><button data-v="2">Input 2</button><button data-v="mix">1+2</button>
       </div>
       <button id="connectBtn" class="btn btn-primary" hidden>Connect guitar</button>
-      <button id="audioChip" class="audio-chip" title="Audio settings (Ctrl+,)" hidden></button>
     </div>
   </header>
 
@@ -108,7 +137,6 @@
       <header>
         <h2 id="tunerTitle">Tuner</h2>
         <button class="btn btn-ghost btn-sq" id="tunerClose" aria-label="Close">×</button>
-
       </header>
       <div id="tunerBody"></div>
     </div>
@@ -152,7 +180,8 @@
         <section>
           <h3>Everywhere</h3>
           <dl>
-            <dt class="native-only"><kbd>Ctrl</kbd>+<kbd>1</kbd> <kbd>2</kbd></dt><dd class="native-only">Play, Tabs</dd>
+            <dt class="native-only"><kbd>Ctrl</kbd>+<kbd>1</kbd> <kbd>2</kbd></dt><dd class="native-only">Sound, Tabs</dd>
+            <dt><kbd>Ctrl</kbd>+<kbd>F</kbd></dt><dd>Find an effect or a song</dd>
             <dt><kbd>T</kbd></dt><dd>Tuner</dd>
             <dt><kbd>0</kbd></dt><dd>Mute all sound / back on</dd>
             <dt><kbd>M</kbd></dt><dd>Metronome on / off</dd>
@@ -162,7 +191,7 @@
             <dt><kbd>F1</kbd> or <kbd>?</kbd></dt><dd>This list</dd>
             <dt><kbd>Esc</kbd></dt><dd>Close a window</dd>
           </dl>
-          <h3>Play</h3>
+          <h3>Sound</h3>
           <dl>
             <dt class="native-only"><kbd>B</kbd></dt><dd class="native-only">Bypass: hear the dry signal</dd>
             <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Previous / next slot</dd>
@@ -184,7 +213,9 @@
             <dt><kbd>C</kbd></dt><dd>Count-in</dd>
             <dt><kbd>F</kbd></dt><dd>Fretboard</dd>
             <dt><kbd>N</kbd></dt><dd>Notation above the tab</dd>
-            <dt><kbd>H</kbd></dt><dd>Highway: notes fly toward a fretboard. Auto level: each part of the song gets harder as you play it cleanly</dd>
+
+            <dt><kbd>H</kbd></dt><dd>Open Highway or return to tabs. Space starts or pauses. Esc pauses, then exits.</dd>
+            <dt><kbd>R</kbd></dt><dd>Repeat the current phrase in Highway</dd>
             <dt><kbd>Ctrl</kbd>+<kbd>−</kbd> <kbd>+</kbd></dt><dd>Smaller / larger</dd>
             <dt><kbd>Ctrl</kbd>+<kbd>O</kbd></dt><dd>Open a file</dd>
             <dt><kbd>Ctrl</kbd>+<kbd>V</kbd></dt><dd>Open a copied Songsterr link</dd>

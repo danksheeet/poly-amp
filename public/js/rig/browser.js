@@ -25,25 +25,34 @@ export function createBrowser(host, { engine, store, t3k, onAdd }) {
   const native = engine.isNative;
   host.classList.add('pb-browser');
   host.innerHTML = `
-    <div class="pb-head"><b>Browser</b><span>drag into a slot</span></div>
-    <label class="pb-search">${iconSvg('search') || ''}<input data-ref="q" placeholder="Search effects and tones" spellcheck="false" aria-label="Search effects and tones"></label>
+    <div class="pb-head"><b>Effects</b><span>Drag to add</span></div>
+    <label class="pb-search">${iconSvg('search') || ''}<input data-ref="q" placeholder="Search effects" spellcheck="false" aria-label="Search effects and tones"></label>
     <div class="pb-tree" data-ref="tree" role="tree"></div>`;
   const q = host.querySelector('[data-ref="q"]');
   const tree = host.querySelector('[data-ref="tree"]');
   const open = Object.assign({ builtin: true, t3k: true, amp: true, pedal: false, cab: false, space: false, vst3: true }, store.get('rig.browserOpen', {}));
 
+  const searchClosed = new Set();
+  const expanded = key => q.value.trim() ? !searchClosed.has(key) : !!open[key];
   function folder(key, label, count, extra) {
     const f = el('button', 'pb-fold' + (key === 't3k' ? ' is-cloud' : key === 'vst3' ? ' is-vst' : ''));
     f.setAttribute('role', 'treeitem');
-    f.setAttribute('aria-expanded', !!open[key]);
+    f.dataset.group = key;
+    f.setAttribute('aria-expanded', expanded(key));
     f.append(el('i', 'pb-arrow'), el('span', 'pb-fold-name', label));
     if (count != null) f.append(el('span', 'pb-count', String(count)));
     if (extra) f.append(extra);
     f.addEventListener('click', (e) => {
       if (e.target.closest('.pb-link')) return;
-      open[key] = !open[key];
-      store.set('rig.browserOpen', open);
+      if (q.value.trim()) {
+        if (expanded(key)) searchClosed.add(key);
+        else searchClosed.delete(key);
+      } else {
+        open[key] = !open[key];
+        store.set('rig.browserOpen', open);
+      }
       render();
+      tree.querySelector('[data-group="'+key+'"]')?.focus({preventScroll:true});
     });
     return f;
   }
@@ -79,11 +88,13 @@ export function createBrowser(host, { engine, store, t3k, onAdd }) {
       add.setAttribute('aria-label', 'Add ' + label + ' to the channel');
       add.addEventListener('click', (e) => {
         e.stopPropagation();
-        onAdd(payload);
+        if (e.detail < 2) onAdd(payload);
       });
       r.append(add);
-      r.addEventListener('dblclick', () => onAdd(payload));
-      r.addEventListener('keydown', (e) => e.key === 'Enter' && onAdd(payload));
+      r.addEventListener('dblclick', e => { if (!add.contains(e.target)) onAdd(payload); });
+      r.addEventListener('keydown', e => {
+        if (e.target === r && e.key === 'Enter' && !e.repeat) onAdd(payload);
+      });
       r.addEventListener('dragstart', (e) => {
         e.dataTransfer.effectAllowed = 'copy';
         e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(payload));
@@ -104,7 +115,7 @@ export function createBrowser(host, { engine, store, t3k, onAdd }) {
     const builtin = BUILTIN.filter((t) => match(BLOCKS[t].name, BLOCKS[t].role, BLOCKS[t].tag));
     if (builtin.length) {
       nodes.push(folder('builtin', 'Built-in effects', builtin.length));
-      if (open.builtin || needle) {
+      if (expanded('builtin')) {
         for (const t of builtin) {
           const d = BLOCKS[t];
           nodes.push(item({ label: d.name, sub: d.role, color: d.color, icon: d.icon, payload: { type: t } }));
@@ -126,7 +137,7 @@ export function createBrowser(host, { engine, store, t3k, onAdd }) {
     }).filter((k) => !needle || k.mine.length || k.showBrowse);
     if (kinds.length || !native) {
       nodes.push(folder('t3k', 'TONE3000 Cloud'));
-      if (open.t3k || needle) {
+      if (expanded('t3k')) {
         nodes.push(powered);
         if (!native) nodes.push(el('p', 'pb-note', 'TONE3000 tones download and play in the Poly Amp app.'));
         else {
@@ -135,7 +146,7 @@ export function createBrowser(host, { engine, store, t3k, onAdd }) {
             const sub = folder(k.kind, k.title, k.mine.length || null);
             sub.classList.add('is-sub');
             nodes.push(sub);
-            if (!(open[k.kind] || needle)) continue;
+            if (!expanded(k.kind)) continue;
             for (const x of k.mine) {
               nodes.push(item({
                 label: x.title,
@@ -164,7 +175,7 @@ export function createBrowser(host, { engine, store, t3k, onAdd }) {
       const plugins = all.filter((p) => match(p.name, p.vendor, p.sub, 'vst3', 'plugin'));
       if (!needle || plugins.length || match('vst3 plugins')) {
         vst.push(folder('vst3', 'VST3 plugins', all.length || null));
-        if (open.vst3 || needle) {
+        if (expanded('vst3')) {
           const d = BLOCKS.vst3;
           if (!v.available) vst.push(el('p', 'pb-note', 'The VST3 host (lib\\vst3host.dll) is missing from the app folder.'));
           else if (!v.scanned && !v.scanning) {
@@ -199,11 +210,31 @@ export function createBrowser(host, { engine, store, t3k, onAdd }) {
     return r;
   }
 
-  q.addEventListener('input', render);
+  function filter() {
+    searchClosed.clear();
+    tree.scrollTop = 0;
+    render();
+  }
+  q.addEventListener('input', filter);
+  tree.addEventListener('keydown',e=>{
+    if (!['ArrowDown','ArrowUp'].includes(e.key)) return;
+    const items = [...tree.querySelectorAll('[role=treeitem]')];
+    const i = items.indexOf(e.target.closest('[role=treeitem]'));
+    if (i<0) return;
+    e.preventDefault();
+    const next = i + (e.key==='ArrowDown'?1:-1);
+    (next<0?q:items[next])?.focus();
+  });
   q.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && q.value) {
+      e.stopPropagation();
       q.value = '';
-      render();
+      filter();
+    } else if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      e.preventDefault();
+      const first = tree.querySelector('.pb-item');
+      if (e.key==='ArrowDown') first?.focus();
+      else if (!e.repeat && q.value.trim()) first?.querySelector('.pb-add')?.click();
     }
   });
   if (native) {

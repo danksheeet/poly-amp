@@ -1,113 +1,71 @@
-// Ручка-крутилка: тянешь вверх/вниз, колёсико, стрелки, двойной щелчок — сброс.
-const NS = 'http://www.w3.org/2000/svg';
-const START = -135;
-const SWEEP = 270;
-
-function polar(r, deg) {
-  const a = ((deg - 90) * Math.PI) / 180;
-  return [32 + r * Math.cos(a), 32 + r * Math.sin(a)];
-}
-
-function arc(r, from, to) {
-  const [x0, y0] = polar(r, from);
-  const [x1, y1] = polar(r, to);
-  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
-}
-
-/**
- * @param {{label:string, min:number, max:number, value:number, def:number,
- *          fmt?:(v:number)=>string, size?:number, onChange:(v:number)=>void}} o
- */
-export function createKnob(o) {
-  const { min, max, def, fmt = (v) => v.toFixed(2), size = 64 } = o;
-  let value = o.value;
-
-  const el = document.createElement('div');
-  el.className = 'knob';
-  el.tabIndex = 0;
-  el.setAttribute('role', 'slider');
-  el.setAttribute('aria-label', o.label);
-  el.setAttribute('aria-valuemin', min);
-  el.setAttribute('aria-valuemax', max);
-  el.innerHTML = `
-    <svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">
-      <path class="knob-track" d="${arc(28, START, START + SWEEP)}"/>
-      <path class="knob-arc"/>
-      <circle class="knob-cap" cx="32" cy="32" r="20.5"/>
-      <circle class="knob-face" cx="32" cy="32" r="17"/>
-      <line class="knob-pointer" x1="32" y1="17" x2="32" y2="25"/>
-    </svg>
-    <div class="knob-label"></div>
-    <div class="knob-value"></div>`;
-  const labelEl = el.querySelector('.knob-label');
-  labelEl.textContent = o.label;
-  /** Сменить подпись (та же ручка может называться Input или Gain — смотря что стоит в гнезде). */
-  function setLabel(text) {
-    labelEl.textContent = text;
-    el.setAttribute('aria-label', text);
-  }
-  const arcEl = el.querySelector('.knob-arc');
-  const pointer = el.querySelector('.knob-pointer');
-  const valueEl = el.querySelector('.knob-value');
-
-  function render() {
-    const t = (value - min) / (max - min);
-    const deg = START + SWEEP * t;
-    arcEl.setAttribute('d', t > 0.002 ? arc(28, START, deg) : '');
-    pointer.setAttribute('transform', `rotate(${deg.toFixed(1)} 32 32)`);
-    const text = fmt(value);
-    valueEl.textContent = text;
-    el.setAttribute('aria-valuenow', value);
-    el.setAttribute('aria-valuetext', text);
-  }
-
-  function set(v, silent) {
-    v = Math.max(min, Math.min(max, v));
-    if (v === value) return;
-    value = v;
-    render();
-    if (!silent) o.onChange(v);
-  }
-
-  let drag = null;
-  el.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    drag = { y: e.clientY, v: value };
-    el.setPointerCapture(e.pointerId);
-    el.classList.add('is-drag');
-    e.preventDefault();
-    el.focus();
-  });
-  el.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const range = e.shiftKey ? 900 : 190; // с Shift — точная подстройка
-    set(drag.v + ((drag.y - e.clientY) / range) * (max - min));
-  });
-  const end = () => {
-    drag = null;
-    el.classList.remove('is-drag');
-  };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
-  el.addEventListener('dblclick', () => set(def));
-  el.addEventListener(
-    'wheel',
-    (e) => {
+// Linear parameter controls share the chain's original value domain and formatter.
+export function createKnob({label,min,max,def,value,fmt = v=>v.toFixed(2),vertical=false,displayScale=1,onChange}) {
+  const el = document.createElement(vertical ? 'div' : 'label');
+  el.className = 'z-fader';
+  const name = document.createElement('span');
+  const input = document.createElement('input');
+  const readout = document.createElement(vertical ? 'input' : 'output');
+  Object.assign(input,{type:'range',min,max,step:'any'});
+  input.setAttribute('role','slider');
+  if (vertical) input.setAttribute('aria-orientation','vertical');
+  if (vertical) {
+    readout.className = 'amp-value';
+    readout.inputMode = 'decimal';
+    readout.title = 'Type a value from 0 to 10 · Enter to apply · Esc to cancel';
+    readout.onfocus = () => readout.select();
+    const commit = () => {
+      const text = readout.value.trim().replace(',', '.');
+      const number = Number(text);
+      if (text !== fmt(value) && /^(\d+\.?\d*|\.\d+)$/.test(text) &&
+          number >= min * displayScale && number <= max * displayScale) {
+        set(number / displayScale);
+      } else readout.value = fmt(value);
+    };
+    readout.onblur = commit;
+    readout.onkeydown = e => {
+      if (e.key !== 'Enter' && e.key !== 'Escape') return;
       e.preventDefault();
-      set(value + (e.deltaY < 0 ? 1 : -1) * (max - min) * (e.shiftKey ? 0.005 : 0.02));
-    },
-    { passive: false }
-  );
-  el.addEventListener('keydown', (e) => {
-    const step = (max - min) * (e.shiftKey ? 0.005 : 0.02);
-    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') set(value + step);
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') set(value - step);
-    else if (e.key === 'Home') set(min);
-    else if (e.key === 'End') set(max);
-    else return;
+      e.stopPropagation();
+      if (e.key === 'Escape') readout.value = fmt(value);
+      else commit();
+      input.focus();
+    };
+  }
+  el.append(name,input,readout);
+  function setLabel(text) {
+    name.textContent = text;
+    if (vertical) readout.setAttribute('aria-label', text + ' value (0 to 10)');
+    input.setAttribute('aria-label',text);
+  }
+  function set(v,silent=false) {
+    const next = Math.max(min,Math.min(max,v));
+    const changed = next !== value;
+    value = next;
+    input.value = value;
+    if (vertical) input.style.setProperty('--position', ((value-min)/(max-min)*100)+'%');
+    readout.value = fmt(value);
+    input.setAttribute('aria-valuetext',readout.value);
+    if (changed && !silent) onChange(value);
+  }
+  function step(dir,fine) { set(value + dir*(max-min)*(fine ? .005 : .02)); }
+  // Reserve the width of the longest formatted value. Dragging across 9.9/10.0
+  // or zero must not shift the track underneath the pointer.
+  readout.style.minWidth = Math.max(...[min,max,def].map(v=>fmt(v).length))+'ch';
+  input.title = 'Drag to adjust · Shift + arrows for fine control · Double-click to reset';
+  input.oninput = ()=>set(input.valueAsNumber);
+  el.ondblclick = e=>{ if (!vertical || e.target !== readout) set(def); };
+  input.addEventListener('wheel',e=>{
+    if (!e.deltaY) return;
     e.preventDefault();
-  });
-
-  render();
-  return { el, set, setLabel, get: () => value };
+    step(-Math.sign(e.deltaY),e.shiftKey);
+  },{passive:false});
+  input.onkeydown = e=>{
+    const dir = {ArrowLeft:-1,ArrowRight:1,ArrowUp:1,ArrowDown:-1}[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    step(dir,e.shiftKey);
+  };
+  setLabel(label);
+  set(value,true);
+  return {el,set,setLabel,get:()=>value};
 }
