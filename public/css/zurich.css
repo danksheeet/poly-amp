@@ -612,8 +612,8 @@ html[data-view=tabs] main:has(> #view-tabs:not([hidden])):not(:has(.is-highway))
 #loadPop .load-head,#loadPop footer { display:flex; align-items:center; justify-content:space-between; gap:16px; }
 .load-head { font-size:23px; letter-spacing:-.04em; }
 #loadTotal,#loadSettings,#audioChip:has(+ #loadPop:popover-open) { color:var(--accent); }
-#loadTotal.over { color:var(--bad); }
-#loadTime,#loadDevice,#loadRows small { color:var(--ink-3); font-size:13px; }
+#loadTotal.over,#loadPeak.over { color:var(--bad); }
+#loadTime,#loadPeak,#loadDevice,#loadRows small { color:var(--ink-3); font-size:13px; }
 #loadRows { margin:16px 0 12px; padding:8px 0; border-block:1px solid var(--rule); }
 #loadRows>div { display:grid; grid-template-columns:20px 1fr 26% 52px; gap:8px; align-items:center; min-height:34px; }
 #loadRows span,#loadDevice { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

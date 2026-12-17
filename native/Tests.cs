@@ -196,6 +196,10 @@ internal static class Tests
         try { ok &= TabDeleteTests(log); }
         catch (Exception ex) { ok = false; log.AppendLine("TAB DELETE TEST ERROR: " + ex); }
 
+        // --- вход WASAPI Shared: нужный канал и очередь между часами входа и выхода (без устройств) ---
+        try { ok &= SharedInputTests(log); }
+        catch (Exception ex) { ok = false; log.AppendLine("SHARED INPUT TEST ERROR: " + ex); }
+
         // --- нейромодели NAM и импульсы кабинета ---
         try { ok &= NamTests.Run(log); }
         catch (Exception ex) { ok = false; log.AppendLine("NAM TEST ERROR: " + ex); }
@@ -203,6 +207,51 @@ internal static class Tests
         log.AppendLine(ok ? "RESULT: OK" : "RESULT: FAIL");
         File.WriteAllText(outPath, log.ToString());
         return ok ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Вход и выход WASAPI Shared могут идти от разных часов. Минута игры на 48 кГц, блоки по 10 мс:
+    /// вход чуть быстрее, чуть медленнее и пачками по 20 мс. До цепочки доходит выбранный канал (второй),
+    /// задержка в очереди не растёт, а если вход отстаёт — пропадает целый блок, без щелчка в каждом блоке.
+    /// </summary>
+    private static bool SharedInputTests(StringBuilder log)
+    {
+        const int rate = 48000, block = 480, blocks = 6000, warmup = 1000;
+        const float mic = 0.25f, guitar = 0.5f;
+        var format = NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(rate, 2);
+        bool ok = true;
+        foreach (var (name, perBlock, bursty) in new[] { ("input faster", 482, false), ("input slower", 478, false), ("20 ms packets", 481, true) })
+        {
+            var input = new SharedInput(format, 1, block);
+            var mono = new float[block];
+            var frames = new float[2 * perBlock * 2];
+            for (int i = 0; i < frames.Length; i += 2) { frames[i] = mic; frames[i + 1] = guitar; }
+            var packet = new byte[frames.Length * sizeof(float)];
+            Buffer.BlockCopy(frames, 0, packet, 0, packet.Length);
+
+            int mixed = 0, foreign = 0, lateGaps = 0;
+            double maxMs = 0;
+            for (int b = 0; b < blocks; b++)
+            {
+                if (!bursty) input.Add(packet, perBlock * 8);
+                else if (b % 2 == 0) input.Add(packet, 2 * perBlock * 8);
+                int gaps = input.Gaps;
+                input.Read(mono);
+                int heard = mono.Count(v => v == guitar), silent = mono.Count(v => v == 0);
+                if (heard != block && silent != block) mixed++;
+                if (heard + silent != block) foreign++;
+                if (b < warmup) continue;
+                if (input.Gaps > gaps) lateGaps++;
+                maxMs = Math.Max(maxMs, input.QueuedBytes * 1000.0 / format.AverageBytesPerSecond);
+            }
+            // пропуски нужны, только когда вход отстаёт: минута при −2 кадрах на блок — около 25 блоков тишины
+            bool gapsOk = perBlock < block ? lateGaps <= 30 : lateGaps == 0;
+            bool pass = mixed == 0 && foreign == 0 && gapsOk && maxMs < 40;
+            ok &= pass;
+            log.AppendLine(string.Create(Inv,
+                $"shared input {name,-14} queue max {maxMs:0.0} ms, silent blocks {lateGaps}, clicks {mixed}, wrong channel {foreign}, trimmed {input.Trimmed / 8 / 48.0:0} ms {(pass ? "OK" : "FAIL")}"));
+        }
+        return ok;
     }
 
     /// <summary>

@@ -385,6 +385,9 @@ const showLevel = smoothMeter((v) => (meterFill.style.transform = `scaleX(${v})`
 const cpuValue = $('audioCpu').querySelector('b');
 const loadPop = $('loadPop');
 let profile;
+// Худшие буферы за последние 3 с (замер приходит 4 раза в секунду): треск дают одиночные долгие буферы,
+// а их среднее почти не видно.
+const peaks = [];
 function renderLoad() {
   const a = engine.audio;
   if (!a.open || !loadPop.matches(':popover-open')) return;
@@ -402,6 +405,10 @@ function renderLoad() {
   $('loadTotal').textContent = Math.round(cpu * 100) + '%';
   $('loadTotal').classList.toggle('over', cpu >= 1);
   $('loadTime').textContent = (cpu * budget).toFixed(2) + ' ms of ' + budget.toFixed(2) + ' ms per buffer';
+  const peak = Math.max(cpu, ...peaks);
+  $('loadPeak').textContent = 'Slowest buffer in 3 s: ' + (peak * budget).toFixed(2) + ' ms' +
+    (peak >= 1 ? ' · over budget, the sound may crackle' : '');
+  $('loadPeak').classList.toggle('over', peak >= 1);
   const rows = chain.blocks().map((b, i) => ({
     index: String(i + 1).padStart(2, '0'),
     name: describeBlock(b, engine).title,
@@ -431,6 +438,8 @@ engine.on('frame', (frame) => {
   if (isNative && m) {
     if (m.profile) {
       profile = { cpu: m.cpu, costs: new Map(m.profile) };
+      peaks.push(m.cpuPeak);
+      if (peaks.length > 12) peaks.shift();
       cpuValue.textContent = Math.round(m.cpu * 100);
       renderLoad();
     }
@@ -477,6 +486,7 @@ function setupNative() {
       chain.sync();
     } else {
       profile = null;
+      peaks.length = 0;
       cpuValue.textContent = '0';
       loadPop.hidePopover();
       chip.removeAttribute('popovertarget');

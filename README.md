@@ -18,7 +18,7 @@
 4. Press **Ctrl+,** to choose the driver and input if Poly Amp hasn't connected automatically. Select **Sound** and try the starter chain. Use **T** to tune up.
 5. Set your interface as the Windows default output if you want to hear the tab and guitar through the same headphones. Tab playback uses Windows audio. Your guitar and the standalone metronome use the driver selected in Audio settings.
 
-To play alongside Spotify or another app, press **Ctrl+,** and select **WASAPI Shared**. It uses the Windows default output and may have more latency than ASIO. For guitar, set your interface as the default Windows input, use headphones to avoid feedback and choose **Windows default input (channel 1)**. Shared input starts off each session. For a dedicated ASIO interface, Poly Amp remembers the channels, sample rate and startup preference separately for each driver.
+To play alongside Spotify or another app, press **Ctrl+,** and select **WASAPI Shared**. It uses the Windows default output and may have more latency than ASIO. For guitar, set your interface as the default Windows input, use headphones to avoid feedback and choose the input channel your guitar is plugged into (on many interfaces, including the Focusrite Scarlett Solo, the instrument input is **Channel 2**). Shared input starts off each session. For a dedicated ASIO interface, Poly Amp remembers the channels, sample rate and startup preference separately for each driver.
 
 Realtek ASIO can interrupt playback in other apps. Poly Amp leaves it disconnected at startup by default. Press **Ctrl+,** and click **Connect** when you want to play. Enable **Connect on startup** to connect automatically next time.
 

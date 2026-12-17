@@ -35,6 +35,8 @@ internal sealed class AudioEngine : IDisposable
 
     private float inPeak, outPeak;
     private volatile float cpu;
+    // Среднее за 0,4 с прячет одиночные долгие буферы, а треск дают как раз они: худший буфер отдаём отдельно.
+    private float cpuPeak;
     private float meterWeight, budgetTicks;
     private long lastProfile;
     private int lastBeatSeq;
@@ -74,7 +76,10 @@ internal sealed class AudioEngine : IDisposable
         {
             try
             {
-                var stream = new SharedAudio(inChannel > 0, RenderShared);
+                // 0 — вход выключен, 1… — канал входа Windows по умолчанию
+                string[] inputs = SharedAudio.Inputs();
+                inChannel = Math.Clamp(inChannel, 0, inputs.Length - 1);
+                var stream = new SharedAudio(inChannel - 1, RenderShared);
                 shared = stream;
                 stream.Failed += () => SharedFailed?.Invoke(stream);
                 inType = outType = AsioSampleType.Float32LSB;
@@ -83,8 +88,7 @@ internal sealed class AudioEngine : IDisposable
                 int rate = stream.WaveFormat.SampleRate;
                 PrepareAudio(rate);
                 Info = new AudioInfo(name, rate, bufferSize, 0, 0,
-                    ["Off", "Windows default input (channel 1)"], ["Windows default output"],
-                    [rate], inChannel > 0 ? 1 : 0, 0, "Float32");
+                    inputs, ["Windows default output"], [rate], inChannel, 0, "Float32");
                 stream.Start();
                 return Info;
             }
@@ -203,7 +207,7 @@ internal sealed class AudioEngine : IDisposable
             synth.MetroOn = metro;
             chain.Prepare(sampleRate, bufferSize);
             synth.Prepare(sampleRate);
-            inPeak = outPeak = cpu = 0;
+            inPeak = outPeak = cpu = cpuPeak = 0;
             Callbacks = 0; MaxCallbackMs = 0;
         }
         finally
@@ -490,6 +494,8 @@ internal sealed class AudioEngine : IDisposable
         if (ms > MaxCallbackMs) MaxCallbackMs = ms;
         float load = (float)(ms / (n * 1000.0 / sampleRate));
         cpu += meterWeight * (load - cpu);
+        // первая секунда после запуска драйвера — разовые задержки старта, о треске во время игры они не говорят
+        if (load > cpuPeak && Callbacks * n > sampleRate) cpuPeak = load;
         Callbacks++;
     }
 
@@ -611,6 +617,7 @@ internal sealed class AudioEngine : IDisposable
         if (budgetTicks > 0 && now - lastProfile >= Stopwatch.Frequency / 4)
         {
             lastProfile = now;
+            sb.Append(",\"cpuPeak\":").Append(Interlocked.Exchange(ref cpuPeak, 0f).ToString("0.###", inv));
             sb.Append(",\"profile\":[");
             bool first = true;
             foreach (Block b in chain.Blocks)

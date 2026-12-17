@@ -37,7 +37,7 @@ export function createSettings(root, { engine, store }) {
             <a href="#" data-link="https://asio4all.org/">ASIO4ALL</a> or <a href="#" data-link="https://github.com/dechamps/FlexASIO">FlexASIO</a>.
             Then restart Poly Amp.</div>
         </div>
-        <p class="hint" data-ref="sharedHint" hidden>Plays alongside other apps through the Windows default output. Use headphones before enabling input to avoid feedback. Input starts off each session.</p>
+        <p class="hint" data-ref="sharedHint" hidden>Plays alongside other apps through the Windows default output. For guitar, pick the channel of the jack it’s plugged into: on many interfaces the instrument input is channel 2. Use headphones before enabling input to avoid feedback. Input starts off each session.</p>
         <p class="hint" data-ref="asioHint">The buffer size is set in the driver panel. At 64–128 samples latency is unnoticeable; if the sound crackles, increase the buffer.
           Turn off Direct Monitor on the interface itself, otherwise the dry signal will be heard over the processed one.</p>
       </div>
