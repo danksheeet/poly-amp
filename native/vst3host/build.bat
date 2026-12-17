@@ -16,6 +16,8 @@ set "SDK=..\third_party\vst3"
 if not exist "%SDK%\pluginterfaces\base\funknown.h" (echo VST3 SDK sources not found in %SDK% - run: git submodule update --init --recursive & exit /b 1)
 if not exist bin mkdir bin
 if not exist obj mkdir obj
+rem product name and version for code signing, the same as PolyAmp.exe
+call ..\version.bat obj vst3host.dll "Poly Amp VST3 plugin host" || exit /b 1
 
 set "H=%SDK%\public.sdk\source\vst\hosting"
 cl /nologo /std:c++17 /O2 /EHsc /MT /LD /MP /W0 /utf-8 ^
@@ -31,7 +33,7 @@ cl /nologo /std:c++17 /O2 /EHsc /MT /LD /MP /W0 /utf-8 ^
   "%SDK%\public.sdk\source\vst\utility\stringconvert.cpp" "%SDK%\public.sdk\source\vst\vstinitiids.cpp" ^
   "%SDK%\pluginterfaces\base\coreiids.cpp" "%SDK%\pluginterfaces\base\funknown.cpp" ^
   "%SDK%\pluginterfaces\base\ustring.cpp" "%SDK%\pluginterfaces\base\conststringtable.cpp" ^
-  ole32.lib shell32.lib user32.lib
+  obj\version.res ole32.lib shell32.lib user32.lib
 if errorlevel 1 exit /b 1
 echo VST3 host built: bin\vst3host.dll
 exit /b 0

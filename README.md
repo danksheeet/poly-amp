@@ -110,8 +110,12 @@ their creators and carry the licenses they chose. Powered by TONE3000.
 - **The app asks for WebView2**: the UI runs on the Microsoft Edge WebView2 Runtime, which comes with Windows 11 and
   almost every Windows 10. If it's missing, the app offers the download page.
 - **Older CPUs**: neural models use AVX2 when the CPU has it and a compatible build otherwise, picked automatically.
+- **Windows won't start the app**: releases up to 0.2.0 are unsigned. If SmartScreen says *Windows protected your PC*,
+  click **More info → Run anyway**. Smart App Control blocks unsigned apps without that option; signed releases fix
+  this (see [Code signing policy](#code-signing-policy)).
 
-Settings are stored in `%LOCALAPPDATA%\Lad`; downloaded tones in `Documents\Poly Amp`.
+Settings are stored in `%LOCALAPPDATA%\Lad`; downloaded tones in `Documents\Poly Amp`. To uninstall, delete the app
+folder and `%LOCALAPPDATA%\Lad`, and `Documents\Poly Amp` if you no longer need your tones.
 
 ## Support the project
 
@@ -193,6 +197,23 @@ licenses/               license texts of third-party components (copied into eve
 
 Issues and pull requests are welcome. Bug reports with your audio interface, driver, buffer size and sample rate are
 especially useful. Code comments are currently in Russian; translations are welcome too.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
+[SignPath Foundation](https://signpath.org/).
+
+- Committers and reviewers: [danksheeet](https://github.com/danksheeet)
+- Approvers: [danksheeet](https://github.com/danksheeet)
+
+Releases are built from this repository by [GitHub Actions](.github/workflows/build.yml). `PolyAmp.exe` and the
+libraries in `lib` are signed, and an approver confirms every signing request by hand. Signing starts with the first
+release after SignPath Foundation approves the project; earlier releases are unsigned.
+
+**Privacy policy.** This program will not transfer any information to other networked systems unless specifically
+requested by the user or the person installing or operating it. When you use TONE3000 or Songsterr from the app,
+those services receive your requests under their own privacy policies:
+[TONE3000](https://www.tone3000.com/privacy), [Songsterr](https://www.songsterr.com/privacy).
 
 ## License
 

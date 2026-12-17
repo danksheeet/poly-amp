@@ -9,10 +9,14 @@ on:
 
 permissions:
   contents: write # to attach the zip to a GitHub Release on version tags
+  actions: read # SignPath downloads the uploaded build to sign it
 
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # true once the SignPath API token is in the repository secrets; until then releases stay unsigned
+      SIGNPATH_READY: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,19 +45,69 @@ jobs:
           if (-not (Select-String -Path dsptest.txt -Pattern 'RESULT: OK' -Quiet)) { exit 1 }
 
       - uses: actions/upload-artifact@v4
+        id: upload
         with:
           name: PolyAmp-win-x64
           path: dist
 
+      # Release builds are signed for free by SignPath Foundation (see "Code signing policy" in README.md and
+      # .signpath/artifact-configuration.xml). Every request waits until an approver confirms it in SignPath.
+      - name: Read the version to sign
+        id: version
+        if: startsWith(github.ref, 'refs/tags/v') && env.SIGNPATH_READY == 'true'
+        shell: pwsh
+        run: |
+          $v = (Select-Xml -Path native/Lad.csproj -XPath '//Version').Node.InnerText
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME doesn't match <Version>$v</Version> in native/Lad.csproj" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Sign with SignPath
+        id: sign
+        if: steps.version.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: poly-amp
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 10800 # three hours to approve the request
+          output-artifact-directory: signed
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+
+      - name: Check the signatures
+        if: steps.sign.outcome == 'success'
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem signed -Recurse -Include *.exe, *.dll | Get-AuthenticodeSignature
+          $files | ForEach-Object { "$($_.Status)  $($_.SignerCertificate.Subject)  $($_.Path)" }
+          if (@($files).Count -lt 4 -or ($files | Where-Object Status -ne 'Valid')) { throw 'Not every program file is signed' }
+
       - name: Zip for the release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
-        run: Compress-Archive -Path dist\* -DestinationPath PolyAmp-win-x64.zip
+        run: |
+          $src = if ('${{ steps.sign.outcome }}' -eq 'success') { 'signed' } else { 'dist' }
+          Compress-Archive -Path "$src\*" -DestinationPath PolyAmp-win-x64.zip
+
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $notes = "docs/releases/$env:GITHUB_REF_NAME.md"
+          $text = if (Test-Path $notes) { [string](Get-Content $notes -Raw) } else { '' }
+          if ('${{ steps.sign.outcome }}' -eq 'success') {
+            $text += "`n`nThe Windows build is signed. Free code signing provided by SignPath.io, certificate by SignPath Foundation. " +
+              "[Code signing policy](https://github.com/danksheeet/poly-amp#code-signing-policy)"
+          }
+          Set-Content release-notes.md $text.Trim()
 
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: PolyAmp-win-x64.zip
-          body_path: ${{ hashFiles(format('docs/releases/{0}.md', github.ref_name)) != '' && format('docs/releases/{0}.md', github.ref_name) || '' }}
+          body_path: release-notes.md
           generate_release_notes: true

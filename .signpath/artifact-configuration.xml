@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Artifact configuration of the poly-amp project in SignPath. SignPath keeps its own copy: after changing this
+     file, paste it into the project's artifact configuration there.
+     The build workflow uploads the dist folder as a ZIP. Every file Poly Amp builds itself is signed and must carry
+     the product name and version from native/Lad.csproj; the workflow passes that version as a parameter. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="PolyAmp.exe" product-name="Poly Amp" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="lib/namcore.dll" product-name="Poly Amp" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="lib/namcore-sse2.dll" product-name="Poly Amp" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="lib/vst3host.dll" product-name="Poly Amp" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

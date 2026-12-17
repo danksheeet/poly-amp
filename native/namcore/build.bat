@@ -17,16 +17,18 @@ set "CORE=..\third_party\NeuralAmpModelerCore"
 if not exist "%CORE%\NAM\dsp.h" (echo NeuralAmpModelerCore sources not found in %CORE% - run: git submodule update --init --recursive & exit /b 1)
 if not exist bin mkdir bin
 
-call :build avx2 "/arch:AVX2" namcore.dll || exit /b 1
-call :build sse2 "" namcore-sse2.dll || exit /b 1
+call :build avx2 "/arch:AVX2" namcore.dll "Poly Amp NAM library, AVX2 build" || exit /b 1
+call :build sse2 "" namcore-sse2.dll "Poly Amp NAM library, SSE2 build" || exit /b 1
 echo NAM library built: bin\namcore.dll, bin\namcore-sse2.dll
 exit /b 0
 
 :build
 if not exist obj\%1 mkdir obj\%1
+rem product name and version for code signing, the same as PolyAmp.exe
+call ..\version.bat obj\%1 %3 "%~4" || exit /b 1
 cl /nologo /std:c++20 /O2 /Ob3 /Oi /Ot /GL /Gy /Gw /EHsc /MT /LD /MP /bigobj %~2 /W0 ^
   /DNDEBUG /DNAM_SAMPLE_FLOAT /DNAM_ENABLE_A2_FAST /DNOMINMAX /DWIN32_LEAN_AND_MEAN ^
   /I "%CORE%" /I "%CORE%\Dependencies\eigen" /I "%CORE%\Dependencies\nlohmann" ^
   /Fo"obj\%1\\" /Fe"bin\%3" ^
-  namcore.cpp "%CORE%\NAM\*.cpp" "%CORE%\NAM\wavenet\*.cpp"
+  namcore.cpp "%CORE%\NAM\*.cpp" "%CORE%\NAM\wavenet\*.cpp" obj\%1\version.res
 exit /b %errorlevel%
