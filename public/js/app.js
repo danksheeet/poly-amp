@@ -463,8 +463,7 @@ function setupNative() {
     loadPop.hidePopover();
     settings.open();
   };
-  notice.querySelector('div').innerHTML =
-    '<strong>Audio is not set up.</strong> Open “Audio settings” and choose your audio interface driver.';
+  notice.querySelector('div').textContent = 'Check the driver in Audio settings (Ctrl+,).';
   notice.hidden = true;
 
   engine.on('state', () => {
@@ -472,7 +471,7 @@ function setupNative() {
     if (a.open) {
       const lat = ((a.inputLatency + a.outputLatency) / a.sampleRate) * 1000;
       format.textContent = `${a.sampleRate / 1000} kHz · ${a.bufferSize} samples`;
-      latency.textContent = `${lat.toFixed(1)} ms`;
+      latency.textContent = a.driver === 'WASAPI Shared' ? 'Shared' : `${lat.toFixed(1)} ms`;
       chip.title = `${a.driver} - Audio CPU breakdown`;
       chip.setAttribute('popovertarget', 'loadPop');
       chain.sync();
@@ -482,14 +481,14 @@ function setupNative() {
       loadPop.hidePopover();
       chip.removeAttribute('popovertarget');
       format.textContent = '';
-      latency.textContent = a.error ? 'Audio error' : 'Audio off';
+      latency.textContent = a.switching ? 'Switching…' : a.error ? 'Audio error' : 'Audio off';
       chip.title = 'Set up audio (Ctrl+,)';
     }
     $('audioCpu').hidden = !a.open;
     chip.querySelector('.dot').classList.toggle('off', !a.open);
-    chip.classList.toggle('is-error', !a.open);
+    chip.classList.toggle('is-error', !!a.error);
     chip.setAttribute('aria-label', chip.title);
-    notice.hidden = a.open;
+    notice.hidden = a.open || !a.error;
     errorBox.hidden = !a.error;
     errorBox.textContent = a.error || '';
   });

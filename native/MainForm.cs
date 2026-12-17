@@ -15,6 +15,19 @@ internal sealed class MainForm : Form
     private readonly int shotWait = 1200;
     private (string driver, int inCh, int outCh, int rate)? last;
     private bool closing;
+    private readonly bool rememberWindow;
+    private bool lastMaximized;
+    private sealed record WindowLayout(int X, int Y, int Width, int Height, bool Maximized, int Dpi = 0);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(Point point, uint flags);
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
+
+    private static int MonitorDpi(Rectangle area) =>
+        GetDpiForMonitor(MonitorFromPoint(area.Location, 2), 0, out var dpi, out _) == 0 ? (int)dpi : 96;
+    private static string LayoutPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lad", "window.json");
     private CoreWebView2Environment? webEnv;
 
     /// <summary>Самопроверка со снимком (--screenshot): окна за пределами экрана, без фокуса и без значка на панели
@@ -57,8 +70,81 @@ internal sealed class MainForm : Form
             ShowInTaskbar = false;
         }
 
+        // Самопроверки и явный --size не меняют пользовательскую раскладку.
+        rememberWindow = shotPath == null && t3kTestPath == null && ssTestPath == null && !args.Contains("--size");
+        if (rememberWindow) RestoreLayout();
+
         engine.Message += Post;
-        engine.ResetRequested += () => SafeInvoke(Reopen);
+        engine.ResetRequested += () =>
+        {
+            long revision = Interlocked.Read(ref audioRevision);
+            SafeInvoke(() => { if (revision == audioRevision) Reopen(); });
+        };
+        engine.SharedFailed += stream => SafeInvoke(() =>
+        {
+            if (!engine.Uses(stream) || closing) return;
+            engine.Close();
+            SendAudio("Windows audio stopped. Check your default devices and reconnect.");
+        });
+    }
+
+    private long previousCallbacks = -1;
+    private void CheckRealtek()
+    {
+        if (engine.Info?.Driver != "Realtek ASIO" || closing) return;
+        long current = Interlocked.Read(ref engine.Callbacks);
+        if (current == previousCallbacks && engine.Fault == null)
+        {
+            engine.Close();
+            SendAudio("Realtek ASIO stopped sending audio. Choose WASAPI Shared in Audio settings or reconnect your interface.");
+        }
+        previousCallbacks = current;
+    }
+
+    private void RestoreLayout()
+    {
+        WindowLayout? saved = null;
+        try
+        {
+            if (File.Exists(LayoutPath))
+                saved = JsonSerializer.Deserialize<WindowLayout>(File.ReadAllText(LayoutPath));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+
+        if (saved is { Width: > 0, Height: > 0 })
+        {
+            // После смены разрешения или отключения монитора оставляем заголовок доступным.
+            var area = Screen.FromRectangle(new Rectangle(saved.X, saved.Y, saved.Width, saved.Height)).WorkingArea;
+            double scale = saved.Dpi > 0 ? (double)MonitorDpi(area) / saved.Dpi : 1;
+            int w = Math.Clamp((int)Math.Round(saved.Width * scale), Math.Min(MinimumSize.Width, area.Width), area.Width);
+            int h = Math.Clamp((int)Math.Round(saved.Height * scale), Math.Min(MinimumSize.Height, area.Height), area.Height);
+            StartPosition = FormStartPosition.Manual;
+            Bounds = new Rectangle(Math.Clamp(saved.X, area.Left, area.Right - w),
+                Math.Clamp(saved.Y, area.Top, area.Bottom - h), w, h);
+        }
+        lastMaximized = saved?.Maximized ?? true;
+        if (lastMaximized) WindowState = FormWindowState.Maximized;
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (WindowState != FormWindowState.Minimized)
+            lastMaximized = WindowState == FormWindowState.Maximized;
+    }
+
+    private void SaveLayout()
+    {
+        var bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+        if (bounds.Width <= 0 || bounds.Height <= 0) return;
+        var layout = new WindowLayout(bounds.X, bounds.Y, bounds.Width, bounds.Height, lastMaximized,
+            MonitorDpi(Screen.FromRectangle(bounds).WorkingArea));
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(LayoutPath)!);
+            File.WriteAllText(LayoutPath, JsonSerializer.Serialize(layout));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     protected override bool ShowWithoutActivation => Hidden;
@@ -124,9 +210,10 @@ internal sealed class MainForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         closing = true;
+        if (rememberWindow) SaveLayout();
         vst3Timer?.Stop();
         foreach (PluginWindow w in pluginWindows.Values.ToList()) w.Close();
-        engine.Close(exiting: true);
+        engine.Close();
         engine.ReleaseAllPlugins();
         base.OnFormClosing(e);
     }
@@ -162,7 +249,7 @@ internal sealed class MainForm : Form
                     if (vst3Timer == null)
                     {
                         vst3Timer = new System.Windows.Forms.Timer { Interval = 1500 };
-                        vst3Timer.Tick += (_, _) => Vst3Tick();
+                        vst3Timer.Tick += (_, _) => { CheckRealtek(); Vst3Tick(); };
                         vst3Timer.Start();
                     }
                     break;
@@ -176,6 +263,7 @@ internal sealed class MainForm : Form
                     Open(m.GetProperty("driver").GetString() ?? "", Int(m, "inCh"), Int(m, "outCh"), Int(m, "rate"));
                     break;
                 case "close":
+                    Interlocked.Increment(ref audioRevision);
                     last = null;
                     engine.Close();
                     SendAudio(null);
@@ -266,13 +354,13 @@ internal sealed class MainForm : Form
                     PickTabsFolder();
                     break;
                 case "tabsRead":
-                    ReadTab(Int(m, "reqId"), Str(m, "rel"));
+                    ReadTab(Int(m, "reqId"), Str(m, "rel"), Str(m, "dir"));
                     break;
                 case "tabsOpen":
-                    OpenTabExternally(Str(m, "rel"));
+                    OpenTabExternally(Str(m, "rel"), Str(m, "dir"));
                     break;
                 case "tabsDelete":
-                    DeleteTabs(Int(m, "reqId"), m.GetProperty("rels"));
+                    DeleteTabs(Int(m, "reqId"), m.GetProperty("rels"), Str(m, "dir"));
                     break;
                 case "songsterr":
                     _ = OpenSongsterrAsync(Str(m, "url"), Str(m, "q"));
@@ -316,11 +404,20 @@ internal sealed class MainForm : Form
     private static float Num(JsonElement m, string name, float fallback) =>
         m.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetSingle() : fallback;
 
-    private void Open(string driver, int inCh, int outCh, int rate)
+    private async void Open(string driver, int inCh, int outCh, int rate)
     {
+        long revision = Interlocked.Increment(ref audioRevision);
         last = (driver, inCh, outCh, rate);
         try
         {
+            engine.Close();
+            if (!engine.DriverReleased.IsCompleted)
+            {
+                SendAudio(null, switching: true);
+                await engine.DriverReleased;
+                if (closing || revision != audioRevision) return;
+            }
+            previousCallbacks = -1;
             engine.Open(driver, inCh, outCh, rate);
             SendAudio(null);
             SendBlocks(); // частота могла смениться: обновляем предупреждения и пересчитанные импульсы
@@ -328,29 +425,33 @@ internal sealed class MainForm : Form
         catch (Exception ex)
         {
             // NAudio сообщает о неподключённом устройстве сухим текстом — объясняем, что делать
-            string msg = ex.Message.Contains("No device is connected", StringComparison.OrdinalIgnoreCase)
+            string msg = driver == SharedAudio.Name
+                ? "Couldn't start shared audio. Check the Windows default devices and microphone permissions."
+                : ex.Message.Contains("No device is connected", StringComparison.OrdinalIgnoreCase)
                 ? $"{driver}: the device isn't connected. Plug in the interface (and turn it on), or pick another driver."
                 : ex is InvalidOperationException or NotSupportedException or ArgumentException
                 ? ex.Message
                 : "The driver didn't open. Check that the interface is connected and not in use by another program (a DAW).";
-            SendAudio($"{msg}");
+            if (!closing && revision == audioRevision) SendAudio(msg);
         }
     }
 
     /// <summary>Драйвер сообщил, что его настройки изменились (буфер, частота) — открываем заново.</summary>
     private async void Reopen()
     {
-        if (reopening || last is not { } s) return;
+        if (reopening || !engine.IsOpen || last is not { } s) return;
+        long revision = audioRevision;
         reopening = true;
         try
         {
             engine.Close();
             await Task.Delay(500);
-            if (!closing) Open(s.driver, s.inCh, s.outCh, -1); // частоту оставляем ту, что выставили в панели драйвера
+            if (!closing && revision == audioRevision) Open(s.driver, s.inCh, s.outCh, -1); // частоту оставляем ту, что выставили в панели драйвера
         }
         finally { reopening = false; }
     }
 
+    private long audioRevision;
     private bool reopening;
 
     // ---------- модели NAM и импульсы ----------
@@ -379,8 +480,11 @@ internal sealed class MainForm : Form
     }
 
     /// <summary>Список табов и PDF в папке библиотеки (со всеми подпапками). Читается в фоне.</summary>
+    private long libraryScan;
+
     private async Task SendTabsLibrary()
     {
+        long scan = Interlocked.Increment(ref libraryScan);
         string? root = TabsRoot();
         if (root == null)
         {
@@ -395,6 +499,7 @@ internal sealed class MainForm : Form
                 var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
                 foreach (string f in Directory.EnumerateFiles(root, "*", opts))
                 {
+                    if (scan != Interlocked.Read(ref libraryScan)) break;
                     string name = Path.GetFileName(f);
                     string ext = Path.GetExtension(f).ToLowerInvariant();
                     if (name.StartsWith("._", StringComparison.Ordinal) || !(TabFormats.Contains(ext) || ext == ".pdf")) continue;
@@ -406,10 +511,12 @@ internal sealed class MainForm : Form
                 }
                 return list;
             });
+            if (scan != libraryScan) return;
             Post(JsonSerializer.Serialize(new { t = "tabsLib", dir = root, items, recycle = HasRecycleBin(root) }));
         }
         catch (Exception ex)
         {
+            if (scan != libraryScan) return;
             Post(JsonSerializer.Serialize(new { t = "tabsLib", dir = root, items = Array.Empty<object>(), error = "Couldn't read the folder: " + ex.Message }));
         }
     }
@@ -430,7 +537,8 @@ internal sealed class MainForm : Form
     }
 
     /// <summary>Путь внутри папки библиотеки или null, если он ведёт наружу.</summary>
-    private static string? InsideTabsRoot(string rel) => TabsRoot() is { } root ? InsideRoot(root, rel) : null;
+    private static string? InsideTabsRoot(string rel, string dir) =>
+        dir.Length > 0 && TabsRoot() == dir ? InsideRoot(dir, rel) : null;
 
     internal static string? InsideRoot(string root, string rel)
     {
@@ -447,11 +555,13 @@ internal sealed class MainForm : Form
     }
 
     /// <summary>Удалить песню из библиотеки: её файлы (табы и PDF) уходят в Корзину. Потом список перечитывается.</summary>
-    private void DeleteTabs(int reqId, JsonElement relsEl)
+    private void DeleteTabs(int reqId, JsonElement relsEl, string dir)
     {
         var rels = relsEl.ValueKind == JsonValueKind.Array ? relsEl.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : [];
         string? root = TabsRoot();
-        var (ok, error, canceled) = root == null ? (false, "Choose your tabs folder first.", false) : RecycleTabs(root, rels, Handle);
+        var (ok, error, canceled) = root == null || root != dir
+            ? (false, "The library folder changed. Refresh and try again.", false)
+            : RecycleTabs(root, rels, Handle);
         Post(JsonSerializer.Serialize(new { t = "tabsDeleted", reqId, ok, canceled, error }));
         _ = SendTabsLibrary();
     }
@@ -504,12 +614,12 @@ internal sealed class MainForm : Form
     private static extern int SHFileOperation(ref ShFileOp op);
 
     /// <summary>Прочитать таб из библиотеки: только форматы табов и только внутри выбранной папки.</summary>
-    private void ReadTab(int reqId, string rel)
+    private void ReadTab(int reqId, string rel, string dir)
     {
         void Reply(object payload) => Post(JsonSerializer.Serialize(payload));
         try
         {
-            string? full = InsideTabsRoot(rel);
+            string? full = InsideTabsRoot(rel, dir);
             if (full == null || !TabFormats.Contains(Path.GetExtension(full).ToLowerInvariant()))
             {
                 Reply(new { t = "tabsFile", reqId, ok = false, error = "This file can't be opened as a tab." });
@@ -527,9 +637,9 @@ internal sealed class MainForm : Form
     }
 
     /// <summary>PDF-книгу табов открываем в обычном просмотрщике.</summary>
-    private void OpenTabExternally(string rel)
+    private void OpenTabExternally(string rel, string dir)
     {
-        string? full = InsideTabsRoot(rel);
+        string? full = InsideTabsRoot(rel, dir);
         if (full == null || !File.Exists(full) || Path.GetExtension(full).ToLowerInvariant() != ".pdf") return;
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(full) { UseShellExecute = true });
     }
@@ -938,14 +1048,15 @@ internal sealed class MainForm : Form
 
     // ---------- движок → интерфейс ----------
 
-    private void SendDrivers() => Post(JsonSerializer.Serialize(new { t = "drivers", drivers = AudioEngine.Drivers() }));
+    private void SendDrivers() => Post(JsonSerializer.Serialize(new { t = "drivers", drivers = AudioEngine.Drivers().Append(SharedAudio.Name) }));
 
-    private void SendAudio(string? error)
+    private void SendAudio(string? error, bool switching = false)
     {
         AudioInfo? i = engine.Info;
         Post(JsonSerializer.Serialize(new
         {
             t = "audio",
+            switching,
             open = i != null,
             error,
             driver = i?.Driver ?? last?.driver,

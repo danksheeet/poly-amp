@@ -362,7 +362,8 @@ internal static class Tests
             }
             if (opened is not { } info) { log.AppendLine("no driver opened"); return 2; }
             log.AppendLine(string.Create(Inv, $"opened: {info.Driver}, {info.SampleRate} Hz, buffer {info.BufferSize}, type {info.SampleType}"));
-            log.AppendLine(string.Create(Inv, $"latency: in {info.InputLatency} + out {info.OutputLatency} samples = {(info.InputLatency + info.OutputLatency) * 1000.0 / info.SampleRate:0.0} ms"));
+            if (info.Driver == SharedAudio.Name) log.AppendLine("latency managed by Windows");
+            else log.AppendLine(string.Create(Inv, $"latency: in {info.InputLatency} + out {info.OutputLatency} samples = {(info.InputLatency + info.OutputLatency) * 1000.0 / info.SampleRate:0.0} ms"));
             log.AppendLine("inputs: " + string.Join(" | ", info.Inputs));
             log.AppendLine("outputs: " + string.Join(" | ", info.Outputs));
             log.AppendLine("rates: " + string.Join(", ", info.Rates));
@@ -406,7 +407,7 @@ internal static class Tests
             log.AppendLine(string.Create(Inv, $"after reopen at {tReopen} ms: callbacks {engine.Callbacks} in 1.5 s"));
             lock (resets) log.AppendLine("reset requests at ms: " + (resets.Count == 0 ? "none" : string.Join(", ", resets)));
             if (engine.Fault != null) log.AppendLine("FAULT: " + engine.Fault);
-            bool ok = engine.Fault == null && firstRun > expected * 0.8 && engine.Callbacks > 800;
+            bool ok = engine.Fault == null && firstRun > expected * 0.8 && engine.Callbacks > 0.8 * sw.Elapsed.TotalSeconds * info.SampleRate / info.BufferSize;
             log.AppendLine(ok ? "RESULT: OK" : "RESULT: FAIL");
             code = ok ? 0 : 1;
         }

@@ -257,6 +257,7 @@ export function createTabLibrary(host, { engine, store, onOpen, onSongsterr, onO
   }
 
   function openEntry(e, ext) {
+    if (!entries.includes(e)) return;
     if (ext === 'pdf' || (!e.formats.length && e.pdf)) return engine.tabsOpen(e.pdf);
     const fmt = ext || e.formats[0];
     if (fmt) onOpen(e.files[fmt], e.title);
@@ -293,6 +294,7 @@ export function createTabLibrary(host, { engine, store, onOpen, onSongsterr, onO
   }
 
   async function doDelete(e) {
+    if (!entries.includes(e)) return;
     deleting = e.key;
     render();
     const res = await engine.tabsDelete(e.rels);
@@ -739,6 +741,7 @@ export function createTabLibrary(host, { engine, store, onOpen, onSongsterr, onO
   if (native) {
     engine.on('tabsLib', (m) => {
       loaded = true;
+      if (dir !== m.dir) confirming = null;
       dir = m.dir || null;
       error = m.error || null;
       entries = buildEntries(m.items || []);

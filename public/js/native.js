@@ -238,7 +238,7 @@ class NativeEngine {
         for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
         resolve({ ok: true, name: m.name, rel: m.rel, data });
       });
-      this.post({ t: 'tabsRead', reqId, rel });
+      this.post({ t: 'tabsRead', reqId, rel, dir: this.tabsLibrary?.dir });
     });
   }
 
@@ -250,13 +250,13 @@ class NativeEngine {
     return new Promise((resolve) => {
       const reqId = ++this.fileSeq;
       this.fileRequests.set(reqId, resolve);
-      this.post({ t: 'tabsDelete', reqId, rels });
+      this.post({ t: 'tabsDelete', reqId, rels, dir: this.tabsLibrary?.dir });
     });
   }
 
   /** Открыть PDF из библиотеки в обычном просмотрщике. */
   tabsOpen(rel) {
-    this.post({ t: 'tabsOpen', rel });
+    this.post({ t: 'tabsOpen', rel, dir: this.tabsLibrary?.dir });
   }
 
   /** Открыть диалог выбора своего файла; ответ придёт событием «picked» { id, path }. */

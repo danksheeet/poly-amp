@@ -14,6 +14,7 @@ internal sealed class AudioEngine : IDisposable
 {
     private static readonly int[] KnownRates = { 44100, 48000, 88200, 96000, 176400, 192000 };
 
+    private SharedAudio? shared;
     private AsioDriverExt? driver;
     private AsioSampleType inType, outType;
     private int bufferSize, outChannels;
@@ -49,12 +50,14 @@ internal sealed class AudioEngine : IDisposable
     public event Action<string>? Message;
     /// <summary>Драйвер попросил переоткрыть его (сменили буфер или частоту в панели). Фоновый поток.</summary>
     public event Action? ResetRequested;
+    public event Action<SharedAudio>? SharedFailed;
+    public bool Uses(SharedAudio stream) => shared == stream;
 
     public AudioInfo? Info { get; private set; }
     public Synth Synth => synth;
     public bool Bypass { get => chain.Bypass; set => chain.Bypass = value; }
     public Analyzer? Analyzer => analyzer;
-    public bool IsOpen => driver != null;
+    public bool IsOpen => driver != null || shared != null;
 
     public static string[] Drivers()
     {
@@ -66,81 +69,121 @@ internal sealed class AudioEngine : IDisposable
     public AudioInfo Open(string name, int inChannel, int outChannel, int wantedRate)
     {
         Close();
-        AsioDriverExt? ext = null;
+        DriverReleased.GetAwaiter().GetResult();
+        if (name == SharedAudio.Name)
+        {
+            try
+            {
+                var stream = new SharedAudio(inChannel > 0, RenderShared);
+                shared = stream;
+                stream.Failed += () => SharedFailed?.Invoke(stream);
+                inType = outType = AsioSampleType.Float32LSB;
+                outChannels = 2;
+                bufferSize = stream.Frames;
+                int rate = stream.WaveFormat.SampleRate;
+                PrepareAudio(rate);
+                Info = new AudioInfo(name, rate, bufferSize, 0, 0,
+                    ["Off", "Windows default input (channel 1)"], ["Windows default output"],
+                    [rate], inChannel > 0 ? 1 : 0, 0, "Float32");
+                stream.Start();
+                return Info;
+            }
+            catch
+            {
+                Close();
+                throw;
+            }
+        }
+        if (name == "Realtek ASIO") realtek = new RealtekHost();
         try
         {
-            ext = new AsioDriverExt(AsioDriver.GetAsioDriverByName(name));
-            var caps = ext.Capabilities;
-            if (caps.NbInputChannels < 1) throw new InvalidOperationException("The driver has no inputs.");
-            if (caps.NbOutputChannels < 1) throw new InvalidOperationException("The driver has no outputs.");
-
-            int[] rates = KnownRates.Where(r => SafeSupports(ext, r)).ToArray();
-            // 0 — частоту не выбирали: берём 48 кГц, на неё рассчитаны модели NAM (у встроенных карт и
-            // ASIO4ALL по умолчанию часто 44,1). −1 — оставить как есть (переоткрытие после сброса драйвера).
-            if (wantedRate == 0 && rates.Contains(48000)) wantedRate = 48000;
-            if (wantedRate > 0 && rates.Contains(wantedRate) && (int)Math.Round(caps.SampleRate) != wantedRate)
-                ext.SetSampleRate(wantedRate);
-            int sr = (int)Math.Round(ext.Driver.GetSampleRate());
-
-            inChannel = Math.Clamp(inChannel, 0, caps.NbInputChannels - 1);
-            outChannels = Math.Min(2, caps.NbOutputChannels);
-            outChannel = Math.Clamp(outChannel, 0, caps.NbOutputChannels - outChannels);
-            inType = caps.InputChannelInfos[inChannel].type;
-            outType = caps.OutputChannelInfos[outChannel].type;
-            if (!Supported(inType) || !Supported(outType))
-                throw new NotSupportedException($"The driver's sample format isn't supported ({inType}/{outType}).");
-
-            ext.FillBufferCallback = OnBuffer;
-            // NAudio дёргает этот колбэк и тогда, когда драйвер при запуске всего лишь спрашивает,
-            // поддерживает ли хост сброс. Настоящие запросы (сменили буфер в панели) приходят позже,
-            // поэтому первые секунды после открытия их игнорируем — иначе бесконечное переоткрытие.
-            acceptResetsAt = long.MaxValue;
-            ext.ResetRequestCallback = () =>
-            {
-                if (Stopwatch.GetTimestamp() >= Volatile.Read(ref acceptResetsAt)) ResetRequested?.Invoke();
-            };
-            bufferSize = ext.CreateBuffers(outChannels, 1, false);
-            ext.SetChannelOffset(outChannel, inChannel);
-            ext.Driver.GetLatencies(out int inLat, out int outLat);
-
-            sampleRate = sr;
-            masterSmooth = 1f - MathF.Exp(-1f / (0.015f * sr)); // мастер меняется плавно, без щелчков
-            mono = new float[bufferSize]; ana = new float[bufferSize];
-            outL = new float[bufferSize]; outR = new float[bufferSize]; aux = new float[bufferSize];
-            budgetTicks = bufferSize * (float)Stopwatch.Frequency / sampleRate;
-            meterWeight = 1 - MathF.Exp(-bufferSize / (0.4f * sampleRate));
-            lastProfile = 0;
-            chain.Prepare(sampleRate, bufferSize);
-            synth.Prepare(sampleRate);
-            ReloadImpulses(); // импульсы пересчитываются под частоту драйвера
-            analyzer = new Analyzer(sampleRate) { ChromaEnabled = chromaEnabled, Post = OnFrame, Extra = AppendMeters };
-            faulted = false; Fault = null;
-            Warmup();
-
-            Info = new AudioInfo(name, sr, bufferSize, inLat, outLat,
-                caps.InputChannelInfos.Select(c => c.name).ToArray(),
-                caps.OutputChannelInfos.Select(c => c.name).ToArray(),
-                rates, inChannel, outChannel, inType.ToString());
-
-            driver = ext;
-            ext.Start();
+            RunAsio(() => ConfigureAsio(name, inChannel, outChannel, wantedRate));
+            PrepareAudio(Info!.SampleRate);
+            RunAsio(() => driver!.Start());
             Volatile.Write(ref acceptResetsAt, Stopwatch.GetTimestamp() + 2 * Stopwatch.Frequency);
             return Info;
         }
         catch
         {
-            driver = null;
-            analyzer?.Dispose(); analyzer = null;
-            try { ext?.ReleaseDriver(); } catch { }
-            Info = null;
+            Close();
             throw;
         }
+    }
+
+    private RealtekHost? realtek;
+    public Task DriverReleased { get; private set; } = Task.CompletedTask;
+
+    private void RunAsio(Action action)
+    {
+        if (realtek == null) action();
+        else realtek.Run(action);
+    }
+
+    private void ConfigureAsio(string name, int inChannel, int outChannel, int wantedRate)
+    {
+        var ext = new AsioDriverExt(AsioDriver.GetAsioDriverByName(name));
+        driver = ext;
+        var caps = ext.Capabilities;
+        if (caps.NbInputChannels < 1) throw new InvalidOperationException("The driver has no inputs.");
+        if (caps.NbOutputChannels < 1) throw new InvalidOperationException("The driver has no outputs.");
+
+        int[] rates = KnownRates.Where(r => SafeSupports(ext, r)).ToArray();
+        // 0 — частоту не выбирали: берём 48 кГц, на неё рассчитаны модели NAM (у встроенных карт и
+        // ASIO4ALL по умолчанию часто 44,1). −1 — оставить как есть (переоткрытие после сброса драйвера).
+        if (wantedRate == 0 && rates.Contains(48000)) wantedRate = 48000;
+        if (wantedRate > 0 && rates.Contains(wantedRate) && (int)Math.Round(caps.SampleRate) != wantedRate)
+            ext.SetSampleRate(wantedRate);
+        int sr = (int)Math.Round(ext.Driver.GetSampleRate());
+
+        inChannel = Math.Clamp(inChannel, 0, caps.NbInputChannels - 1);
+        outChannels = Math.Min(2, caps.NbOutputChannels);
+        outChannel = Math.Clamp(outChannel, 0, caps.NbOutputChannels - outChannels);
+        inType = caps.InputChannelInfos[inChannel].type;
+        outType = caps.OutputChannelInfos[outChannel].type;
+        if (!Supported(inType) || !Supported(outType))
+            throw new NotSupportedException($"The driver's sample format isn't supported ({inType}/{outType}).");
+
+        ext.FillBufferCallback = OnBuffer;
+        // NAudio дёргает этот колбэк и тогда, когда драйвер при запуске всего лишь спрашивает,
+        // поддерживает ли хост сброс. Настоящие запросы (сменили буфер в панели) приходят позже,
+        // поэтому первые секунды после открытия их игнорируем — иначе бесконечное переоткрытие.
+        acceptResetsAt = long.MaxValue;
+        ext.ResetRequestCallback = () =>
+        {
+            if (ReferenceEquals(Volatile.Read(ref driver), ext) && Stopwatch.GetTimestamp() >= Volatile.Read(ref acceptResetsAt))
+                ResetRequested?.Invoke();
+        };
+        bufferSize = ext.CreateBuffers(outChannels, 1, false);
+        ext.SetChannelOffset(outChannel, inChannel);
+        ext.Driver.GetLatencies(out int inLat, out int outLat);
+
+        Info = new AudioInfo(name, sr, bufferSize, inLat, outLat,
+            caps.InputChannelInfos.Select(c => c.name).ToArray(),
+            caps.OutputChannelInfos.Select(c => c.name).ToArray(),
+            rates, inChannel, outChannel, inType.ToString());
     }
 
     /// <summary>
     /// Прогоняет колбэк вхолостую по всем веткам обработки, чтобы JIT скомпилировал их заранее,
     /// а не в первом настоящем колбэке (иначе на старте и при первом включении эффекта — щелчок).
     /// </summary>
+    private void PrepareAudio(int sr)
+    {
+        sampleRate = sr;
+        masterSmooth = 1f - MathF.Exp(-1f / (0.015f * sr)); // мастер меняется плавно, без щелчков
+        mono = new float[bufferSize]; ana = new float[bufferSize];
+        outL = new float[bufferSize]; outR = new float[bufferSize]; aux = new float[bufferSize];
+        budgetTicks = bufferSize * (float)Stopwatch.Frequency / sampleRate;
+        meterWeight = 1 - MathF.Exp(-bufferSize / (0.4f * sampleRate));
+        lastProfile = 0;
+        chain.Prepare(sampleRate, bufferSize);
+        synth.Prepare(sampleRate);
+        ReloadImpulses(); // импульсы пересчитываются под частоту драйвера
+        analyzer = new Analyzer(sampleRate) { ChromaEnabled = chromaEnabled, Post = OnFrame, Extra = AppendMeters };
+        faulted = false; Fault = null;
+        Warmup();
+    }
+
     private unsafe void Warmup()
     {
         int bytes = bufferSize * 8; // с запасом под самый широкий формат (Float64)
@@ -185,23 +228,28 @@ internal sealed class AudioEngine : IDisposable
 
     private static bool Supported(AsioSampleType t) => SupportedTypes.Contains(t);
 
-    private static AsioDriverExt? exitDriver;
-
-    public void Close(bool exiting = false)
+    public void Close()
     {
+        shared?.Dispose();
+        shared = null;
         var d = driver;
         driver = null;
+        Volatile.Write(ref acceptResetsAt, long.MaxValue);
         if (d != null)
         {
-            bool stopped = false;
-            try { d.Stop(); stopped = true; } catch { }
-            // Realtek ASIO блокирует DisposeBuffers и ReleaseComAsioDriver на 5 с каждый.
-            // Только при выходе оставляем остановленный драйвер до завершения процесса.
-            if (exiting && stopped && Info?.Driver == "Realtek ASIO")
-                exitDriver = d;
-            else
-                try { d.ReleaseDriver(); } catch { }
+            try { RunAsio(() => d.Stop()); } catch { }
         }
+
+        void Release()
+        {
+            try { d?.ReleaseDriver(); } catch { }
+        }
+        if (realtek != null)
+        {
+            DriverReleased = realtek.ReleaseAsync(Release);
+            realtek = null;
+        }
+        else Release();
         analyzer?.Dispose();
         analyzer = null;
         Info = null;
@@ -209,7 +257,7 @@ internal sealed class AudioEngine : IDisposable
 
     public void ShowControlPanel()
     {
-        try { driver?.ShowControlPanel(); } catch { }
+        try { RunAsio(() => driver?.ShowControlPanel()); } catch { }
     }
 
     // ---------- цепочка блоков ----------
@@ -361,40 +409,7 @@ internal sealed class AudioEngine : IDisposable
             if (faulted) { Silence(outputs, n); return; }
 
             ReadInput(inputs[0], mono, n);
-            chain.Process(mono.AsSpan(0, n), outL.AsSpan(0, n), outR.AsSpan(0, n), meterWeight);
-
-            // синтезатор слышен и на выходе, и приложению (чтобы тренажёры работали без гитары)
-            Span<float> s = aux.AsSpan(0, n);
-            s.Clear();
-            synth.Mix(s);
-            float ip = 0;
-            for (int i = 0; i < n; i++)
-            {
-                float a = MathF.Abs(mono[i]);
-                if (a > ip) ip = a;
-                ana[i] = mono[i] + s[i];
-            }
-            analyzer?.Write(ana.AsSpan(0, n));
-            synth.MixClicks(s);
-
-            float op = 0;
-            float sg = synthLevel;
-            // мастер — после сложения гитары и метронома, но до ограничителя: громче +0 дБ не хрипит, а мягко упирается
-            float mt = masterMute ? 0f : DspMath.Db(masterDb);
-            float mg = masterGain, mk = masterSmooth;
-            for (int i = 0; i < n; i++)
-            {
-                mg += (mt - mg) * mk;
-                float l = DspMath.SoftLimit((outL[i] + s[i] * sg) * mg);
-                float r = DspMath.SoftLimit((outR[i] + s[i] * sg) * mg);
-                outL[i] = l; outR[i] = r;
-                float a = MathF.Max(MathF.Abs(l), MathF.Abs(r));
-                if (a > op) op = a;
-            }
-            masterGain = mg;
-            if (ip > inPeak) inPeak = ip;
-            if (op > outPeak) outPeak = op;
-
+            ProcessBlock(n);
             WriteOutput(outputs[0], outL, n);
             if (outChannels > 1) WriteOutput(outputs[1], outR, n);
         }
@@ -405,6 +420,72 @@ internal sealed class AudioEngine : IDisposable
             try { Silence(outputs, n); } catch { }
         }
 
+        RecordTiming(t0, n);
+    }
+
+    private unsafe void RenderShared(float[] input, float[] stereo)
+    {
+        long t0 = Stopwatch.GetTimestamp();
+        try
+        {
+            if (faulted) { Array.Clear(stereo); return; }
+            FlushDenormals();
+            input.CopyTo(mono, 0);
+            ProcessBlock(bufferSize);
+            for (int i = 0; i < bufferSize; i++)
+            {
+                stereo[2 * i] = outL[i];
+                stereo[2 * i + 1] = outR[i];
+            }
+        }
+        catch (Exception ex)
+        {
+            faulted = true;
+            Fault = ex.ToString();
+            Array.Clear(stereo);
+        }
+        RecordTiming(t0, bufferSize);
+    }
+
+    private void ProcessBlock(int n)
+    {
+        chain.Process(mono.AsSpan(0, n), outL.AsSpan(0, n), outR.AsSpan(0, n), meterWeight);
+
+        // синтезатор слышен и на выходе, и приложению (чтобы тренажёры работали без гитары)
+        Span<float> s = aux.AsSpan(0, n);
+        s.Clear();
+        synth.Mix(s);
+        float ip = 0;
+        for (int i = 0; i < n; i++)
+        {
+            float a = MathF.Abs(mono[i]);
+            if (a > ip) ip = a;
+            ana[i] = mono[i] + s[i];
+        }
+        analyzer?.Write(ana.AsSpan(0, n));
+        synth.MixClicks(s);
+
+        float op = 0;
+        float sg = synthLevel;
+        // мастер — после сложения гитары и метронома, но до ограничителя: громче +0 дБ не хрипит, а мягко упирается
+        float mt = masterMute ? 0f : DspMath.Db(masterDb);
+        float mg = masterGain, mk = masterSmooth;
+        for (int i = 0; i < n; i++)
+        {
+            mg += (mt - mg) * mk;
+            float l = DspMath.SoftLimit((outL[i] + s[i] * sg) * mg);
+            float r = DspMath.SoftLimit((outR[i] + s[i] * sg) * mg);
+            outL[i] = l; outR[i] = r;
+            float a = MathF.Max(MathF.Abs(l), MathF.Abs(r));
+            if (a > op) op = a;
+        }
+        masterGain = mg;
+        if (ip > inPeak) inPeak = ip;
+        if (op > outPeak) outPeak = op;
+    }
+
+    private void RecordTiming(long t0, int n)
+    {
         double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
         if (ms > MaxCallbackMs) MaxCallbackMs = ms;
         float load = (float)(ms / (n * 1000.0 / sampleRate));

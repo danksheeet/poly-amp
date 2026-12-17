@@ -16,7 +16,9 @@
 2. **Try it without a guitar.** Open **Tabs → Example exercise** and press **Space** to hear the built-in warm-up. Press **H** for Highway. You can also open a Guitar Pro or MusicXML file.
 3. **Plug in a guitar.** Install your audio interface's ASIO driver, connect the guitar to its instrument input and turn on **Inst / Hi-Z**. Turn off **Direct Monitor** to hear just the processed sound. Plug headphones or speakers into the interface.
 4. Press **Ctrl+,** to choose the driver and input if Poly Amp hasn't connected automatically. Select **Sound** and try the starter chain. Use **T** to tune up.
-5. Set your interface as the Windows default output if you want to hear the tab and guitar through the same headphones. Tab playback uses Windows audio. Your guitar and the standalone metronome use ASIO.
+5. Set your interface as the Windows default output if you want to hear the tab and guitar through the same headphones. Tab playback uses Windows audio. Your guitar and the standalone metronome use the driver selected in Audio settings.
+
+To play alongside Spotify or another app, press **Ctrl+,** and select **WASAPI Shared**. It uses the Windows default output and may have more latency than ASIO. For guitar, set your interface as the default Windows input, use headphones to avoid feedback and choose **Windows default input (channel 1)**. Shared input starts off each session. For a dedicated ASIO interface, Poly Amp remembers the channels, sample rate and startup preference separately for each driver.
 
 Realtek ASIO can interrupt playback in other apps. Poly Amp leaves it disconnected at startup by default. Press **Ctrl+,** and click **Connect** when you want to play. Enable **Connect on startup** to connect automatically next time.
 
@@ -165,7 +167,7 @@ GitHub Actions builds the app and runs `--dsptest` on every push; version tags (
 ### Project structure
 
 ```
-native/                 the app: .NET 10, WinForms + WebView2, NAudio ASIO
+native/                 the app: .NET 10, WinForms + WebView2, NAudio ASIO and WASAPI
   AudioEngine.cs        ASIO host: driver callback, sample formats, global levels, applying the chain
   Blocks.cs             chain blocks and the chain itself
   BuiltinRig.cs         built-in drive, three-channel amp and cabs
