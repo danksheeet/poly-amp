@@ -1,19 +1,19 @@
 # Poly Amp
 
-**Play guitar through your own effects chain while a Guitar Pro tab plays the rest of the band.** Poly Amp is a free, open-source Windows app with an amp simulator, a tab player and a 3D practice view.
+**Play guitar through your own effects chain while a Guitar Pro tab plays the rest of the band.** Poly Amp is a free, open-source Windows app with an amp simulator and a tab player that listens to you play.
 
 [![Download for Windows x64](https://img.shields.io/badge/Download-Windows%20x64-94daf8?style=for-the-badge&labelColor=191c1e)](https://github.com/danksheeet/poly-amp/releases/latest/download/PolyAmp-win-x64.zip)
 [![Build](https://github.com/danksheeet/poly-amp/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/danksheeet/poly-amp/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/License-MIT-94daf8)](LICENSE)
 
-![Highway shows the next string and fret alongside a 3D view of the built-in warm-up](docs/hero.png)
+![The Sound view with the effects browser, guitar chain and Poly Amp controls](docs/screenshots/play.png)
 
-[Get started](#get-started) · [Sound](#sound-and-effects) · [Tabs](#tabs) · [Highway](#highway) · [Shortcuts](#keyboard-shortcuts) · [Build from source](#building-from-source)
+[Get started](#get-started) · [Sound](#sound-and-effects) · [Tabs](#tabs) · [Shortcuts](#keyboard-shortcuts) · [Build from source](#building-from-source)
 
 ## Get started
 
-1. On **Windows 10 or 11 x64**, [download the latest ZIP](https://github.com/danksheeet/poly-amp/releases/latest), extract the whole folder and run **PolyAmp.exe**. Keep `lib`, `ui` and `licenses` beside the executable. The build is unsigned. The app uses the Microsoft Edge WebView2 Runtime.
-2. **Try it without a guitar.** Open **Tabs → Example exercise** and press **Space** to hear the built-in warm-up. Press **H** for Highway. You can also open a Guitar Pro or MusicXML file.
+1. On **Windows 10 or 11 x64**, [download the latest ZIP](https://github.com/danksheeet/poly-amp/releases/latest), extract the whole folder and run **PolyAmp.exe**. Keep `lib`, `ui` and `licenses` beside the executable. Releases up to 0.2.0 are unsigned: if Windows stops the app, see [Windows won't start the app](#audio-setup-and-troubleshooting). The app uses the Microsoft Edge WebView2 Runtime.
+2. **Try it without a guitar.** Open **Tabs → Example exercise** and press **Space** to hear the built-in warm-up. You can also open a Guitar Pro or MusicXML file.
 3. **Plug in a guitar.** Install your audio interface's ASIO driver, connect the guitar to its instrument input and turn on **Inst / Hi-Z**. Turn off **Direct Monitor** to hear just the processed sound. Plug headphones or speakers into the interface.
 4. Press **Ctrl+,** to choose the driver and input if Poly Amp hasn't connected automatically. Select **Sound** and try the starter chain. Use **T** to tune up.
 5. Set your interface as the Windows default output if you want to hear the tab and guitar through the same headphones. Tab playback uses Windows audio. Your guitar and the standalone metronome use the driver selected in Audio settings.
@@ -25,8 +25,6 @@ Realtek ASIO can interrupt playback in other apps. Poly Amp leaves it disconnect
 You can play local files without an account. Songsterr and TONE3000 have their own sign-in requirements. If your interface has no dedicated ASIO driver, you can try [FlexASIO](https://github.com/dechamps/FlexASIO) or [ASIO4ALL](https://asio4all.org/).
 
 ## Sound and effects
-
-![The Sound view with the effects browser, guitar chain and Poly Amp controls](docs/screenshots/play.png)
 
 Read the **Guitar** column from **IN** to **OUT**. Drag an effect from **Effects** into the chain, or click **+** to insert it after the selected slot. Drag slots to reorder them. Click a blue dot to switch an effect off, or press **B** to compare the whole chain with the dry guitar.
 
@@ -59,18 +57,6 @@ To import from **Songsterr**, choose **Add from Songsterr** or paste a song link
 
 Select a track to follow its part. Click its headphones to solo it, or **Ctrl+click** to include another track. Open **Mixer** for individual volume, mute and solo controls. Slow a passage to 25%, select bars to loop and enable a count-in when you need a lead-in.
 
-## Highway
-
-![Highway setup with part, play style, note density and a bar map](docs/screenshots/highway.png)
-
-Open a song in Tabs and press **H**. Choose your part, play style and note density. Press **Start**.
-
-- **Find the note.** The left panel shows the string and fret or chord shape. Zero means an open string. In **Wait for me**, use **Hear note** for a reference or **S** to skip.
-- **Play in time.** In **Listen** and **Play along**, follow the three-beat count-in. Play as the notes reach the strings. Enable **Guide guitar** to hear your part. Timing feedback includes device latency.
-- **Repeat a phrase.** Click the bar strip to seek, drag to loop, or press **R** to select a phrase. In Play along, **+5% at 90%** raises the speed after a successful pass until you reach normal speed.
-- **Adjust the challenge.** Easy simplifies chords and rhythms. Medium and Hard add notes. Full shows the complete part. Adaptive adjusts the level by section. Open **Display** for string order, preview time, beat guides and visual delay.
-- **Review a run.** Pick a scored phrase to practise again. The weakest phrase is selected first. Press **H** to return to the score.
-
 *Screenshots use the bundled warm-up and illustrative audio readings. Your device, latency and effect load will vary.*
 
 ## Keyboard shortcuts
@@ -80,13 +66,17 @@ Open a song in Tabs and press **H**. Choose your part, play style and note densi
 | **F1** | All shortcuts, also available from the keyboard icon |
 | **Ctrl+1 / Ctrl+2** | Sound / Tabs |
 | **Ctrl+,** | Audio settings |
+| **Ctrl+F** | Find an effect or a song |
 | **T / M / 0** | Tuner / standalone metronome / mute master |
 | **B** | Bypass the effects chain in Sound |
 | **↑ / ↓ / Delete** | Move between focused slots or remove the selected slot |
-| **Space / Home** | Play or pause / return to the start |
-| **1 / 2 / 3** | Listen / Play along / Wait for me in Tabs |
-| **F / L / H** | Fretboard / loop / Highway |
-| **R / S** | Repeat a phrase / skip a note in Highway |
+| **Space / Home** | Play or pause / return to the start in Tabs |
+| **← / →** | A bar back / forward |
+| **1 / 2 / 3** | Listen / Play along / Wait for me |
+| **− / +** | Slower / faster (the metronome outside Tabs) |
+| **F / L / C / N** | Fretboard / loop / count-in / notation above the tab |
+| **S** | Skip a note in Wait for me |
+| **Ctrl+O** | Open a tab file |
 
 ## TONE3000
 
@@ -172,7 +162,9 @@ GitHub Actions builds the app and runs `--dsptest` on every push; version tags (
 
 ```
 native/                 the app: .NET 10, WinForms + WebView2, NAudio ASIO and WASAPI
-  AudioEngine.cs        ASIO host: driver callback, sample formats, global levels, applying the chain
+  AudioEngine.cs        audio host: ASIO driver callback, sample formats, global levels, applying the chain
+  SharedAudio.cs        WASAPI Shared: the Windows default output and an optional input channel
+  RealtekHost.cs        keeps Realtek ASIO calls on their own thread so a slow driver can't freeze the window
   Blocks.cs             chain blocks and the chain itself
   BuiltinRig.cs         built-in drive, three-channel amp and cabs
   Dsp.cs, LongConvolver.cs, Ir.cs   filters, delay, reverb, FFT convolution, impulse responses
@@ -182,21 +174,22 @@ native/                 the app: .NET 10, WinForms + WebView2, NAudio ASIO and W
   Tone3000.cs           TONE3000 client and window
   Songsterr.cs          Songsterr window: their Guitar Pro download goes straight into the tab library
   MainForm.cs           the window and messaging with the UI
+  CrashLog.cs           error log for bug reports (%LOCALAPPDATA%\Lad\crash.log)
   Tests.cs, NamTests.cs self-tests
   namcore/              C wrapper around the NAM library and its build script
   vst3host/             C wrapper around the VST3 SDK hosting classes and its build script
   third_party/          NeuralAmpModelerCore (with Eigen) and the VST3 SDK (git submodules)
 public/                 the UI (HTML/CSS/JS, no build step), shared by the app and the web version
-  js/modes/             Sound (rig.js), the tuner, tabs (tabs.js), the tab library (tablib.js) and Highway (highway.js, lanes.js, road-map.js, session.js)
+  js/modes/             Sound (rig.js), the tuner, tabs (tabs.js, reverb in tabreverb.js) and the tab library (tablib.js)
   js/rig/               browser, channel slots, block window, TONE3000 tones (js/blocks.js: block types, starting chain)
-  vendor/alphatab/      alphaTab with three small fixes (see PATCHES.md), notation font, sound bank
+  vendor/alphatab/      alphaTab with a tuplet rendering fix and an audio output hook (see PATCHES.md), notation font, sound bank
 licenses/               license texts of third-party components (copied into every build)
 ```
 
 ## Contributing
 
 Issues and pull requests are welcome. Bug reports with your audio interface, driver, buffer size and sample rate are
-especially useful. Code comments are currently in Russian; translations are welcome too.
+especially useful. If the app crashed or showed an error, attach `%LOCALAPPDATA%\Lad\crash.log`. Code comments are currently in Russian; translations are welcome too.
 
 ## Code signing policy
 

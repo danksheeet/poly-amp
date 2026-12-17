@@ -49,7 +49,6 @@ function closeHeaderPanels() {
 function show(id) {
   closeHeaderPanels();
   if (!views[id]) id = isNative ? 'play' : 'tabs';
-  if (id === 'tabs') views.tabs.showScore();
   current = id;
   document.documentElement.dataset.view = id; // по нему «Play» и табы растягиваются на всё окно
   // у табов свой клик метронома, нижней панели там нет — общий метроном не должен тикать невидимым
@@ -66,11 +65,6 @@ function show(id) {
   store.set('view', id);
 }
 for (const b of areaButtons) b.addEventListener('click', () => show(b.dataset.area));
-
-$('zHighway').onclick = () => {
-  if (current !== 'tabs') show('tabs');
-  views.tabs.openHighway();
-};
 
 // ---------- тюнер: открывается поверх любой области ----------
 const tuner = createTuner($('tunerBody'), deps);
@@ -303,7 +297,7 @@ window.addEventListener(
     const k = combo(e);
     if (!k) return;
     const t = e.target instanceof Element ? e.target : document.body;
-    if (k==='ctrl+f' && !document.querySelector('.modal-backdrop:not([hidden]), .road-focus')) {
+    if (k==='ctrl+f' && !document.querySelector('.modal-backdrop:not([hidden])')) {
       if (current==='play') views.play.search();
       else views.tabs.search();
       e.preventDefault();
