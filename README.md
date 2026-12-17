@@ -12,7 +12,7 @@
 
 ## Get started
 
-1. On **Windows 10 or 11 x64**, [download the latest ZIP](https://github.com/danksheeet/poly-amp/releases/latest), extract the whole folder and run **PolyAmp.exe**. Keep `lib`, `ui` and `licenses` beside the executable. Releases up to 0.2.0 are unsigned: if Windows stops the app, see [Windows won't start the app](#audio-setup-and-troubleshooting). The app uses the Microsoft Edge WebView2 Runtime.
+1. On **Windows 10 or 11 x64**, [download the latest ZIP](https://github.com/danksheeet/poly-amp/releases/latest), extract the whole folder and run **PolyAmp.exe**. Keep `lib`, `ui` and `licenses` beside the executable. Releases are unsigned until code signing is approved: if Windows stops the app, see [Windows won't start the app](#audio-setup-and-troubleshooting). The app uses the Microsoft Edge WebView2 Runtime.
 2. **Try it without a guitar.** Open **Tabs → Example exercise** and press **Space** to hear the built-in warm-up. You can also open a Guitar Pro or MusicXML file.
 3. **Plug in a guitar.** Install your audio interface's ASIO driver, connect the guitar to its instrument input and turn on **Inst / Hi-Z**. Turn off **Direct Monitor** to hear just the processed sound. Plug headphones or speakers into the interface.
 4. Press **Ctrl+,** to choose the driver and input if Poly Amp hasn't connected automatically. Select **Sound** and try the starter chain. Use **T** to tune up.
@@ -100,7 +100,7 @@ their creators and carry the licenses they chose. Powered by TONE3000.
 - **The app asks for WebView2**: the UI runs on the Microsoft Edge WebView2 Runtime, which comes with Windows 11 and
   almost every Windows 10. If it's missing, the app offers the download page.
 - **Older CPUs**: neural models use AVX2 when the CPU has it and a compatible build otherwise, picked automatically.
-- **Windows won't start the app**: releases up to 0.2.0 are unsigned. If SmartScreen says *Windows protected your PC*,
+- **Windows won't start the app**: releases are unsigned until code signing is approved. If SmartScreen says *Windows protected your PC*,
   click **More info → Run anyway**. Smart App Control blocks unsigned apps without that option; signed releases fix
   this (see [Code signing policy](#code-signing-policy)).
 
