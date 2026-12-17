@@ -13,6 +13,11 @@ export function createSettings(root, { engine, store }) {
         <div class="form">
           <label for="setDriver">Driver</label>
           <select class="select" id="setDriver" data-ref="driver"></select>
+          <span class="form-label">Startup</span>
+          <div class="form-row">
+            <label><input type="checkbox" data-ref="auto"> Connect on startup</label>
+            <button class="btn" data-ref="connect" hidden>Connect</button>
+          </div>
           <label for="setIn">Input (guitar)</label>
           <select class="select" id="setIn" data-ref="input"></select>
           <label for="setOut">Output</label>
@@ -41,6 +46,8 @@ export function createSettings(root, { engine, store }) {
 
   let cfg = store.get('audio', null);
   let started = false;
+  // Старые настройки не различают автоматический и ручной выбор Realtek.
+  const autoConnect = () => cfg?.autoConnect ?? !/^realtek asio$/i.test(cfg?.driver);
 
   function options(select, items, value) {
     select.replaceChildren(
@@ -60,6 +67,9 @@ export function createSettings(root, { engine, store }) {
     options(ref.driver, [['', '— audio off —'], ...drivers.map((d) => [d, d])], cfg?.driver && drivers.includes(cfg.driver) ? cfg.driver : '');
 
     const open = a.open;
+    ref.auto.disabled = !ref.driver.value;
+    ref.auto.checked = !!ref.driver.value && autoConnect();
+    ref.connect.hidden = open || !ref.driver.value;
     options(ref.input, open ? a.inputs.map((n, i) => [i, n]) : [], open ? a.inCh : '');
     const pairs = [];
     if (open) {
@@ -100,6 +110,11 @@ export function createSettings(root, { engine, store }) {
     else engine.close();
   }
 
+  ref.connect.addEventListener('click', apply);
+  ref.auto.addEventListener('change', () => {
+    cfg.autoConnect = ref.auto.checked;
+    store.set('audio', cfg);
+  });
   ref.driver.addEventListener('change', () => {
     cfg = { driver: ref.driver.value, inCh: 0, outCh: 0, rate: 0 };
     apply();
@@ -137,8 +152,10 @@ export function createSettings(root, { engine, store }) {
       const guess = hw.length === 1 ? hw[0] : !hw.length && engine.drivers.length ? engine.drivers[0] : null;
       if (guess) cfg = { driver: guess, inCh: 0, outCh: 0, rate: 0 };
     }
-    if (cfg?.driver && engine.drivers.includes(cfg.driver)) apply();
-    else api.open();
+    if (cfg?.driver && engine.drivers.includes(cfg.driver)) {
+      if (autoConnect()) apply();
+      else render();
+    } else api.open();
   });
 
   return api;

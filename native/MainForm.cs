@@ -92,6 +92,9 @@ internal sealed class MainForm : Form
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.IsZoomControlEnabled = false;
+            // Жесты тачпада масштабируют и сдвигают видимую область независимо от Ctrl+колеса.
+            core.Settings.IsPinchZoomEnabled = false;
+            core.Settings.IsSwipeNavigationEnabled = false;
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.WebMessageReceived += OnWebMessage;
             core.ProcessFailed += OnProcessFailed;
@@ -123,7 +126,7 @@ internal sealed class MainForm : Form
         closing = true;
         vst3Timer?.Stop();
         foreach (PluginWindow w in pluginWindows.Values.ToList()) w.Close();
-        engine.Dispose();
+        engine.Close(exiting: true);
         engine.ReleaseAllPlugins();
         base.OnFormClosing(e);
     }

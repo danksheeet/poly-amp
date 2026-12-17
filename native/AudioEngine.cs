@@ -185,14 +185,22 @@ internal sealed class AudioEngine : IDisposable
 
     private static bool Supported(AsioSampleType t) => SupportedTypes.Contains(t);
 
-    public void Close()
+    private static AsioDriverExt? exitDriver;
+
+    public void Close(bool exiting = false)
     {
         var d = driver;
         driver = null;
         if (d != null)
         {
-            try { d.Stop(); } catch { }
-            try { d.ReleaseDriver(); } catch { }
+            bool stopped = false;
+            try { d.Stop(); stopped = true; } catch { }
+            // Realtek ASIO блокирует DisposeBuffers и ReleaseComAsioDriver на 5 с каждый.
+            // Только при выходе оставляем остановленный драйвер до завершения процесса.
+            if (exiting && stopped && Info?.Driver == "Realtek ASIO")
+                exitDriver = d;
+            else
+                try { d.ReleaseDriver(); } catch { }
         }
         analyzer?.Dispose();
         analyzer = null;

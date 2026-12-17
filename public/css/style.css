@@ -1124,6 +1124,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 
 /* ---------- окно настроек ---------- */
 
+html.is-native { overscroll-behavior: none; }
 html.is-native body { user-select: none; cursor: default; }
 html.is-native .text-input { user-select: text; }
 

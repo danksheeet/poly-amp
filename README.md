@@ -18,6 +18,8 @@
 4. Press **Ctrl+,** to choose the driver and input if Poly Amp hasn't connected automatically. Select **Sound** and try the starter chain. Use **T** to tune up.
 5. Set your interface as the Windows default output if you want to hear the tab and guitar through the same headphones. Tab playback uses Windows audio. Your guitar and the standalone metronome use ASIO.
 
+Realtek ASIO can interrupt playback in other apps. Poly Amp leaves it disconnected at startup by default. Press **Ctrl+,** and click **Connect** when you want to play. Enable **Connect on startup** to connect automatically next time.
+
 You can play local files without an account. Songsterr and TONE3000 have their own sign-in requirements. If your interface has no dedicated ASIO driver, you can try [FlexASIO](https://github.com/dechamps/FlexASIO) or [ASIO4ALL](https://asio4all.org/).
 
 ## Sound and effects
