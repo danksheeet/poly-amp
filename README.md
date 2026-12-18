@@ -43,17 +43,11 @@ At 48 kHz, a 128-sample buffer gives the engine about 2.67 ms. A reading of 50% 
 
 ## Tabs
 
-![Wait for me on the built-in exercise, with the next note marked on the score and fretboard](docs/screenshots/tabs.png)
-
 Open a Guitar Pro (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`) or MusicXML file, drag it into the window or choose a folder in **Library**. Search by song, band or album. Star songs to keep them in **Favorites**. Deleting a library song moves its files to the Windows Recycle Bin.
 
-To import from **Songsterr**, choose **Add from Songsterr** or paste a song link with **Ctrl+V** in Tabs. Sign in to Songsterr and use its Guitar Pro download option. Poly Amp saves the file under **Songsterr** in your library.
+Click **Start on input** and play your guitar. The next signal above the noise floor starts playback once from the current position. Click **Waiting…** to cancel, or press **Space** to play immediately.
 
-| Mode | What happens |
-| --- | --- |
-| **Listen** | Hear the arrangement and follow the score. |
-| **Play along** | Your part is muted while the band plays. The score marks hits and misses. |
-| **Wait for me** | The cursor waits for the next note or chord. Press **F** to see the fretboard and click a string to try a note. |
+The **Songsterr** link opens the site. With a library folder selected, use Songsterr’s Guitar Pro download option to save a tab directly to your library.
 
 Select a track to follow its part. Click its headphones to solo it, or **Ctrl+click** to include another track. Open **Mixer** for individual volume, mute and solo controls. Slow a passage to 25%, select bars to loop and enable a count-in when you need a lead-in.
 
@@ -72,10 +66,8 @@ Select a track to follow its part. Click its headphones to solo it, or **Ctrl+cl
 | **↑ / ↓ / Delete** | Move between focused slots or remove the selected slot |
 | **Space / Home** | Play or pause / return to the start in Tabs |
 | **← / →** | A bar back / forward |
-| **1 / 2 / 3** | Listen / Play along / Wait for me |
 | **− / +** | Slower / faster (the metronome outside Tabs) |
 | **F / L / C / N** | Fretboard / loop / count-in / notation above the tab |
-| **S** | Skip a note in Wait for me |
 | **Ctrl+O** | Open a tab file |
 
 ## TONE3000

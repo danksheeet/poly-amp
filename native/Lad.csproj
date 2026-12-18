@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>PolyAmp</AssemblyName>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <!-- Имя и версия в свойствах файла. Для подписи кода они должны совпадать у exe и у библиотек в lib:
          те берут версию отсюда через native\version.bat. Без хеша коммита в версии продукта, иначе не совпадёт. -->
     <Product>Poly Amp</Product>

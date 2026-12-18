@@ -177,26 +177,18 @@ function el(tag, cls, text) {
  * @param {HTMLElement} host
  * @param {{ engine, store,
  *   onOpen: (rel: string, title: string) => void,
- *   onSongsterr?: (text: string) => void,
  *   onOpenOutside?: (name: string) => void,
  *   onForgetOutside?: (name: string) => void,
  *   onDeleted?: (r: { ok: boolean, recycled: boolean, title: string, error?: string }) => void }} o
  */
-export function createTabLibrary(host, { engine, store, onOpen, onSongsterr, onOpenOutside, onForgetOutside, onDeleted, onFavChange }) {
+export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, onForgetOutside, onDeleted, onFavChange }) {
   host.innerHTML = `
     <div class="lb-head">
       <b>Library</b><span class="lb-count" data-ref="count"></span>
       <button class="ib ib-sm" data-ref="pick" title="Choose your tabs folder" aria-label="Choose folder">${icon('folder')}</button>
       <button class="ib ib-sm" data-ref="refresh" title="Re-read the folder" aria-label="Refresh">${icon('refresh')}</button>
     </div>
-    <button class="lb-add" data-ref="ssBtn" aria-expanded="false" title="Find a song on Songsterr and download its Guitar Pro file into this library">${icon('plus')}<span>Add from Songsterr</span></button>
-    <form class="lb-ss" data-ref="ssForm" hidden>
-      <div class="lb-ss-row">
-        <input class="text-input" data-ref="ssQ" placeholder="Song link or name" spellcheck="false" aria-label="Songsterr link, band or song">
-        <button class="btn btn-primary" type="submit">Open</button>
-      </div>
-      <p>Sign in to Songsterr once, then press their download button and choose <b>Guitar Pro</b>. The tab lands in the <b>Songsterr</b> folder below and opens.</p>
-    </form>
+    <a class="lb-add" href="https://www.songsterr.com/" data-ref="ssBtn" target="_blank" rel="noopener">Songsterr ${icon('external')}</a>
     <label class="lb-search" data-ref="search">${icon('search')}<input data-ref="q" placeholder="Song, band, album" spellcheck="false" aria-label="Search the library"></label>
     <div class="lb-filters" data-ref="filters">
       <button class="chip lb-sortbtn" data-ref="sortBtn" aria-haspopup="menu" aria-expanded="false" title="Sort the library">${icon('sort')}<span data-ref="sortLabel"></span>${icon('chevron', 'lb-sortchev')}</button>
@@ -484,7 +476,10 @@ export function createTabLibrary(host, { engine, store, onOpen, onSongsterr, onO
       add(FAV_KEY, 'Favorites', fav, { fav: true });
     }
     if (!searching && sort !== 'opened') {
-      add(RECENT_KEY, 'Recent', recentItems().slice(0, RECENT_N).map((x) => x.e || { outside: x.o }), { recent: true });
+      const recent = recentItems().slice(0, RECENT_N);
+      if (recent.some(x => x.o) || recent.length < visible.length) {
+        add(RECENT_KEY, 'Recent', recent.map(x => x.e || { outside: x.o }), { recent: true });
+      }
     }
     if (sort === 'folder') {
       const by = new Map();
@@ -494,7 +489,7 @@ export function createTabLibrary(host, { engine, store, onOpen, onSongsterr, onO
       }
       // папка Songsterr — первой: туда ложатся новые песни
       const names = [...by.keys()].sort((a, b) => isSongsterr(b) - isSongsterr(a));
-      for (const n of names) add(n, n, by.get(n), { songsterr: isSongsterr(n) });
+      for (const n of names) add(n, n, by.get(n));
     } else if (sort === 'title') {
       const by = new Map();
       for (const e of [...visible].sort((a, b) => cmp(a.title, b.title) || cmp(a.group, b.group))) {
@@ -549,14 +544,6 @@ export function createTabLibrary(host, { engine, store, onOpen, onSongsterr, onO
       render();
     });
     head.append(tog);
-    if (g.songsterr && native && onSongsterr) {
-      const plus = el('button', 'ib ib-sm lb-group-add');
-      plus.innerHTML = icon('plus');
-      plus.title = 'Add a song from Songsterr';
-      plus.setAttribute('aria-label', 'Add a song from Songsterr');
-      plus.addEventListener('click', () => openSs(true));
-      head.append(plus);
-    }
     sec.append(head);
     if (open) {
       const box = el('div', 'lb-items');
@@ -622,28 +609,10 @@ export function createTabLibrary(host, { engine, store, onOpen, onSongsterr, onO
     }
   }
 
-  // ---------- Songsterr ----------
-  function openSs(on) {
-    ref.ssForm.hidden = !on;
-    ref.ssBtn.setAttribute('aria-expanded', on);
-    if (on) {
-      ref.ssQ.focus();
-      ref.ssQ.select();
-    }
-  }
-  ref.ssBtn.addEventListener('click', () => openSs(ref.ssForm.hidden));
-  ref.ssForm.addEventListener('submit', (e) => {
+  if (native) ref.ssBtn.addEventListener('click', e => {
     e.preventDefault();
-    onSongsterr?.(ref.ssQ.value);
-    ref.ssQ.value = '';
-    openSs(false);
-  });
-  ref.ssQ.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      openSs(false);
-      ref.ssBtn.focus();
-    }
+    if (dir) engine.songsterr(ref.ssBtn.href);
+    else engine.openUrl(ref.ssBtn.href);
   });
 
   // ---------- сортировка ----------
@@ -736,7 +705,6 @@ export function createTabLibrary(host, { engine, store, onOpen, onSongsterr, onO
     engine.tabsLib();
   });
   ref.pick.hidden = ref.refresh.hidden = ref.search.hidden = ref.filters.hidden = !native;
-  ref.ssBtn.hidden = !native || !onSongsterr;
 
   if (native) {
     engine.on('tabsLib', (m) => {
@@ -795,8 +763,6 @@ export function createTabLibrary(host, { engine, store, onOpen, onSongsterr, onO
       setFav(e, !favs.has(e.key));
       return favs.has(e.key);
     },
-    /** Открыть поле «Add from Songsterr». */
-    openSongsterr: () => openSs(true),
     focusSearch: () => ref.q.focus(),
   };
 }
