@@ -208,6 +208,21 @@ requested by the user or the person installing or operating it. When you use TON
 those services receive your requests under their own privacy policies:
 [TONE3000](https://www.tone3000.com/privacy), [Songsterr](https://www.songsterr.com/privacy).
 
+## SoundFont
+
+Tabs use the bundled 20.8 MB Poly Amp GM bank. It combines recorded guitars, fingered and picked bass, and an acoustic drum kit with the remaining SONiVOX instruments. The app needs no extra downloads. See the [recording credits](public/vendor/alphatab/soundfont/README.md).
+
+To regenerate the sound banks, use Python with NumPy and SoundFile, curl, and a tar implementation supporting 7z (Windows bsdtar). From the repository root run the following commands.
+
+```sh
+python tools/soundfont/fetch.py
+python tools/soundfont/build.py
+python tools/soundfont/build.py --compact
+node tools/soundfont/preview.cjs
+```
+
+The last command tests alphaTab playback and renders the same riff at matched RMS levels. The compact bank and comparison WAVs go to `native/bin/previews`. Only the full bank ships with the app.
+
 ## License
 
 Poly Amp is released under the [MIT License](LICENSE). It uses third-party components under their own licenses: NAM

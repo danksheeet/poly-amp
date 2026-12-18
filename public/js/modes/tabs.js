@@ -376,7 +376,7 @@ export function createTabs(root, { engine, store, chain }) {
       player: {
         enablePlayer: true,
         playerMode: AT.PlayerMode.EnabledSynthesizer,
-        soundFont: base + 'soundfont/sonivox.sf2',
+        soundFont: base + 'soundfont/poly-amp.sf2',
         scrollElement: ref.scroll,
         scrollOffsetY: -40,
         enableCursor: true,

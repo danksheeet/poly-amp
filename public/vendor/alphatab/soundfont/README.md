@@ -1,3 +1,17 @@
+# Poly Amp GM
+
+The bundled poly-amp.sf2 is a modified SONiVOX EAS bank. Poly Amp replaces
+GM programs 24–30 and 33–34 and part of the standard drum kit. It shortens
+the noise loop and repacks the referenced samples. The source recordings
+listed below are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- [Emilyguitar](https://github.com/sfzinstruments/karoryfer.emilyguitar) by Karoryfer Samples. Direct recordings with offline amp, speaker, damping and EQ processing.
+- [Spanish classical guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html) by Roberto for FreePats. Nylon guitar and the acoustic layer of the steel-string approximation.
+- [Bass Guitar YR](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html) by Andrea Biasior. Fingered and picked Yamaha RBX.
+- [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios and Karoryfer Samples, performed by Austin McMahon. Edited close and overhead recordings with added kick reinforcement.
+
+Original SONiVOX bank credits follow below.
+
 SONiVOX EAS Version 2.10 Editing Software: Synthfont Viena
 
 Ported from Samsung GT-E1272, SM-B109E, SM-B310E, Spreadtrum, and Android Soundfont of SONiVOX EAS Full Presets and Full Keys Range (no reverb). Frequency 11khz - 32khz
