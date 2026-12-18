@@ -218,7 +218,6 @@ html[data-view=tabs] .tb.has-fret .tb-score { min-height:110px; }
   .tb .tb-top > :is(button,.seg) { flex:none; }
 }
 @media(max-width:960px) {
-  .lib-open .tb-top .tb-open span { display:none; }
   .lib-open .tb-top { gap:6px; }
 }
 
@@ -337,7 +336,8 @@ html[data-view=tabs] main:has(> #view-tabs:not([hidden])) { padding:0 var(--gutt
 .tb-lib .lb-badge { padding:4px 2px; border:0; background:none; font:600 11px var(--text); }
 .tb-lib .lb-badge:hover { color:var(--accent); text-decoration:underline; }
 .tb-lib :is(.lb-fav.is-on,.lb-fav:hover,.lb-group.is-fav .lb-chev,.lb-badge.pdf) { color:#e0ac72; }
-.tb-lib .lb-foot { padding:8px 0; border-color:var(--rule); }
+.tb-lib .lb-foot { padding:6px 0 0; border-color:var(--rule); }
+.tb-lib .lb-dir { padding-inline:3px 6px; }
 .tb-lib .lb-note.bad { color:var(--bad); }
 .tb > :is(.tb-top,.tb-tracks,.tb-transport) { border-width:0 0 1px; border-radius:0; padding-inline:0; background:none; }
 .tb .tb-top { padding-top:0; }
@@ -567,22 +567,25 @@ html[data-view=tabs] main:has(> #view-tabs:not([hidden])) { padding:0 var(--gutt
 .tb .tb-head .tb-top,.tb .tb-head .tb-transport { min-width:0; border:0; padding:4px 0; gap:5px; }
 .tb .tb-head .tb-top { flex:1 1 300px; flex-wrap:nowrap; }
 .tb .tb-head .tb-transport { flex:2 1 570px; }
-.tb-head .tb-song { flex:1; min-width:0; flex-direction:column; align-items:stretch; gap:0; margin-inline:5px; }
+.tb-head .tb-song { flex:0 1 auto; min-width:0; flex-direction:column; align-items:stretch; gap:0; margin-inline:5px; }
 .tb .tb-head .tb-song b { font-size:16px; letter-spacing:-.02em; }
 .tb-head .tb-song span { font-size:12px; }
-.tb-head:has(.tb-transport:not([hidden])) .tb-open span { display:none; }
-.tb-head .tb-top .tb-open { padding:8px; background:none; border:0; color:var(--ink-2); }
-.tb-head .tb-top .tb-open:hover { background:var(--fill); }
+.tb-head .tb-song span:not(:empty) { max-width:none; }
 .tb .tb-head .tb-time { min-width:135px; margin:0 5px; gap:6px; }
 .tb-head .ib-play { width:38px; height:38px; }
-.tb-head .tb-chip { white-space:nowrap; padding-inline:8px; }
+/* все кнопки плеера одного вида: без рамки, подсветка при наведении, включённая — акцентом */
+.tb-head .tb-chip { white-space:nowrap; padding-inline:8px; border-color:transparent; background:none; }
+.tb-head .tb-chip:hover,.tb-head .tb-chip[aria-expanded=true] { border-color:transparent; background:var(--fill); }
+.tb-head .tb-fav { margin:0 auto 0 0; }
 .tb-head .tb-arm { min-width:128px; justify-content:center; }
 .tb-arm[aria-pressed=true] .ic { color:inherit; }
-.tb-arm[aria-pressed=true] { color:var(--accent); background:var(--accent-soft); border-color:var(--accent); }
+.tb-arm[aria-pressed=true],.tb-head .tb-arm[aria-pressed=true]:hover { color:var(--accent); background:var(--accent-soft); border-color:transparent; }
 .tb-arm:disabled { opacity:.4; }
 .tb-options { display:grid; gap:3px; }
 .tb-options > .ib,.tb-options > div { display:flex; width:100%; align-items:center; justify-content:flex-start; gap:10px; padding:0 10px; font-size:14px; }
 .tb-options > div button:first-child { margin-left:auto; }
+.tb-options > hr { width:100%; margin:3px 0; border:0; border-top:1px solid var(--rule); }
+.tb-options kbd { margin-left:auto; font-size:11px; color:var(--ink-3); }
 .tb-lib .lb-add { text-decoration:none; font-size:14px; }
 
 .tb-heading { text-align:center; padding:12px 24px 0; overflow-wrap:anywhere; color:var(--ink-2); font-size:14px; }

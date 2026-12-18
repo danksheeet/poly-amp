@@ -43,13 +43,13 @@ At 48 kHz, a 128-sample buffer gives the engine about 2.67 ms. A reading of 50% 
 
 ## Tabs
 
-Open a Guitar Pro (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`) or MusicXML file, drag it into the window or choose a folder in **Library**. Search by song, band or album. Star songs to keep them in **Favorites**. Deleting a library song moves its files to the Windows Recycle Bin.
+Open a Guitar Pro (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`) or MusicXML file with **Ctrl+O** (also in the **•••** menu), drag it into the window or choose a folder in **Library**. To switch folders, click the folder path at the bottom of the library. Search by song, band or album. Star songs to keep them in **Favorites**. Deleting a library song moves its files to the Windows Recycle Bin.
 
 Click **Start on input** and play your guitar. The next signal above the noise floor starts playback once from the current position. Click **Waiting…** to cancel, or press **Space** to play immediately.
 
 The **Songsterr** link opens the site. With a library folder selected, use Songsterr’s Guitar Pro download option to save a tab directly to your library.
 
-Select a track to follow its part. Click its headphones to solo it, or **Ctrl+click** to include another track. Open **Mixer** for individual volume, mute and solo controls. Slow a passage to 25%, select bars to loop and enable a count-in when you need a lead-in.
+Select a track to follow its part. On its tile, click **S** to solo it (**Ctrl+click** adds another track) or **M** to mute it, for example to play that part yourself. Open **Mixer** for individual volume, mute and solo controls. Slow a passage to 25%, select bars to loop and enable a count-in when you need a lead-in.
 
 *Screenshots use the bundled warm-up and illustrative audio readings. Your device, latency and effect load will vary.*
 

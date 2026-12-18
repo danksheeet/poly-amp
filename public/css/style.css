@@ -727,7 +727,14 @@ html[data-view="play"] .hear-slot > .meter { visibility: hidden; }
 .lb-filters .chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 4px 10px; font-size: 12px; }
 .lb-filters .chip .ic { width: 14px; height: 14px; }
 .lb-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 8px; }
-.lb-foot { padding: 6px 14px 9px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.lb-foot { display: flex; align-items: center; gap: 2px; padding: 4px 6px 6px; border-top: 1px solid var(--line); }
+.lb-foot[hidden] { display: none; }
+/* путь к папке — это и есть кнопка «сменить папку» */
+.lb-dir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--ink-3); font-size: 12px; text-align: left; }
+.lb-dir .ic { flex: none; width: 16px; height: 16px; }
+.lb-dir span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; text-align: left; } /* длинный путь режем слева: видна сама папка */
+.lb-dir:hover { background: var(--fill); color: var(--ink); }
+.lb-dir:hover .ic { color: var(--accent); }
 .lb-note { margin: 10px 8px; color: var(--ink-3); font-size: 13px; line-height: 1.5; }
 .lb-note.bad { color: #ac2d0d; }
 .lb-empty { padding: 8px; }
@@ -793,8 +800,6 @@ html[data-view="play"] .hear-slot > .meter { visibility: hidden; }
 .tb > .notice, .tb > .tb-score, .tb > .tb-fret { margin-top: 10px; }
 .ib-lbl { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 8px; font-size: 13px; font-weight: 600; }
 .ib-lbl .ic { width: 20px; height: 20px; }
-.tb-open { display: inline-flex; align-items: center; gap: 6px; border-radius: 4px; }
-.tb-open .ic { margin: 0; }
 .tb-song { flex: 0 1 auto; min-width: 140px; display: flex; align-items: baseline; gap: 4px; overflow: hidden; white-space: nowrap; }
 .tb-song b { font: 650 17px/1.3 var(--display); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; }
 .tb-song span { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; }
@@ -809,7 +814,7 @@ html[data-view="play"] .hear-slot > .meter { visibility: hidden; }
 /* строка дорожек: одна кнопка на дорожку — переключение одним кликом; громкости — в «Mixer» */
 .tb-tracks { align-items: flex-start; flex-wrap: nowrap; gap: 8px; padding: 6px 10px; }
 .trk-list { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 5px; }
-/* плитка = две кнопки: дорожка (слева) и быстрое соло (справа, наушники) */
+/* плитка = дорожка (слева), быстрое соло S и mute M (справа) */
 .trk {
   display: inline-flex;
   align-items: stretch;
@@ -838,22 +843,24 @@ html[data-view="play"] .hear-slot > .meter { visibility: hidden; }
   background: none;
   font-weight: inherit;
 }
-.trk-s {
+.trk-btn {
   flex: none;
   display: grid;
   place-items: center;
-  width: 28px;
+  width: 26px;
   padding: 0;
   border: 0;
   border-left: 1px solid var(--line);
-  border-radius: 0 9px 9px 0;
   background: none;
   color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 800;
   transition: background 0.12s, color 0.12s;
 }
-.trk-s .ic { width: 15px; height: 15px; }
-.trk-s:hover { background: var(--fill-2); color: var(--ink); }
+.trk-btn:last-child { border-radius: 0 2px 2px 0; }
+.trk-btn:hover { background: var(--fill-2); color: var(--ink); }
 .trk-s[aria-pressed="true"] { background: color-mix(in srgb, #ff9749 18%, transparent); color: #ff9749; }
+.trk-m[aria-pressed="true"] { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
 .trk-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trk-ic { flex: none; width: 17px; height: 17px; color: color-mix(in srgb, var(--good) calc(var(--lvl, 0) * 100%), var(--ink-3)); }
 .trk.is-active .trk-ic { color: color-mix(in srgb, var(--good) calc(var(--lvl, 0) * 100%), var(--accent)); }
@@ -863,7 +870,6 @@ html[data-view="play"] .hear-slot > .meter { visibility: hidden; }
 .trk-lvl i { display: block; width: 100%; height: 100%; transform-origin: bottom; transform: scaleY(var(--lvl, 0)); background: var(--good); transition: transform 0.1s linear; }
 .trk.is-silent .trk-lvl i { background: var(--ink-3); }
 .trk.is-muted .trk-name { color: var(--ink-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink-3) 70%, transparent); }
-.trk-off { flex: none; width: 15px; height: 15px; margin-right: -3px; color: var(--bad); }
 .trk-mix { flex: none; height: 32px; }
 .trk-mix[aria-expanded="true"] { background: var(--fill-2); color: var(--ink); }
 
@@ -1735,11 +1741,13 @@ body { background: var(--bg); }
 .tb-tracks { background: #0f1112; padding-block: 8px; }
 .trk { border-radius: 3px; }
 .trk.is-active { background: var(--accent); color: #101213; border-color: var(--accent); }
-.trk.is-active :is(.trk-ic,.trk-s,.trk-off) { color: #181a1b; }
+.trk.is-active :is(.trk-ic,.trk-btn) { color: #181a1b; }
+.trk.is-active .trk-btn { border-left-color: #14161733; }
 .trk.is-active .trk-lvl { background: #94d9f8; }
 .trk.is-active .trk-lvl i { background: #141617; }
-.trk.is-active .trk-s:hover { color: #181a1b; background: #14161722; }
+.trk.is-active .trk-btn:hover { color: #181a1b; background: #14161722; }
 .trk.is-active .trk-s[aria-pressed=true] { color: white; background: #a6340b; }
+.trk.is-active .trk-m[aria-pressed=true] { color: white; background: #b3261e; }
 .tb-score { background: #212527; border: 1px solid #373e40; border-radius: 4px; color-scheme: dark; }
 .tb-paper { color: var(--ink); }
 .tb-at .at-cursor-bar { background: #94d9f81f; }

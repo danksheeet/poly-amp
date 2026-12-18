@@ -128,7 +128,6 @@ export function createTabs(root, { engine, store, chain }) {
       <div class="tb-head">
         <div class="tb-top">
           <button class="ib" data-ref="libBtn" aria-pressed="false" title="Library: tabs from your folder and recent files" aria-label="Library">${icon('library')}</button>
-          <button class="btn tb-open" data-ref="open" aria-label="Open file" title="Open a Guitar Pro or MusicXML file (Ctrl+O)">${icon('folder')}<span>Open</span></button>
           <input type="file" accept="${ACCEPT}" data-ref="input" hidden>
           <div class="tb-song"><b data-ref="title"></b><span data-ref="artist"></span></div>
           <button class="ib tb-fav" data-ref="fav" aria-pressed="false" hidden title="Add to Favorites" aria-label="Favorite">${icon('star')}</button>
@@ -150,12 +149,14 @@ export function createTabs(root, { engine, store, chain }) {
         </div>
       </div>
       <div hidden><div class="tb-options" data-ref="options">
-        <button class="ib" data-ref="countIn" aria-pressed="false" title="Count-in bar before playback (C)">${icon('countIn')}<span>Count-in</span></button>
-        <button class="ib" data-ref="metro" aria-pressed="false" title="Metronome click (M)">${icon('metronome')} Metronome</button>
-        <button class="ib" data-ref="profile" aria-pressed="false" title="Show notation above the tab (N)" aria-label="Notation above the tab">${icon('staff')} Notation</button>
+        <button class="ib" data-ref="open" title="Open a Guitar Pro or MusicXML file (Ctrl+O)">${icon('folder')} Open file…<kbd>Ctrl+O</kbd></button>
+        <hr>
+        <button class="ib" data-ref="countIn" aria-pressed="false" title="Count-in bar before playback (C)">${icon('countIn')}<span>Count-in</span><kbd>C</kbd></button>
+        <button class="ib" data-ref="metro" aria-pressed="false" title="Metronome click (M)">${icon('metronome')} Metronome<kbd>M</kbd></button>
+        <button class="ib" data-ref="profile" aria-pressed="false" title="Show notation above the tab (N)" aria-label="Notation above the tab">${icon('staff')} Notation<kbd>N</kbd></button>
         <div>Zoom <button class="ib" data-ref="zoomOut" title="Smaller (Ctrl+−)" aria-label="Smaller">${icon('zoomOut')}</button>
         <button class="ib" data-ref="zoomIn" title="Larger (Ctrl++)" aria-label="Larger">${icon('zoomIn')}</button></div>
-        <button class="ib" data-ref="fretBtn" aria-pressed="false" title="Fretboard with the notes that sound (F)" aria-label="Fretboard">${icon('fretboard')} Fretboard</button>
+        <button class="ib" data-ref="fretBtn" aria-pressed="false" title="Fretboard with the notes that sound (F)" aria-label="Fretboard">${icon('fretboard')} Fretboard<kbd>F</kbd></button>
       </div></div>
 
       <div class="tb-tracks" data-ref="tracks" hidden>
@@ -361,10 +362,19 @@ export function createTabs(root, { engine, store, chain }) {
       },
     });
     appFonts(api);
-    // При возврате к первому такту оставляем заголовок целиком в кадре.
-    new ResizeObserver(() => {
-      api.settings.player.scrollOffsetY = -40 - ref.heading.offsetHeight;
-    }).observe(ref.heading);
+    // На первой строке нот лист прокручиваем в самый верх: заголовок песни остаётся целиком в кадре.
+    // alphaTab сам прибавляет к прокрутке высоту всего, что над нотами (заголовок тоже), поэтому
+    // вычитать её из scrollOffsetY нельзя — так заголовок уезжал наполовину или целиком.
+    const ui = api.uiFacade;
+    const scrollToY = ui.scrollToY.bind(ui);
+    ui.scrollToY = (el, y, speed) => {
+      const first = api.boundsLookup?.staffSystems?.[0];
+      if (first && el?.element === ref.scroll) {
+        const top = ui.getOffset(el, api.container).y + first.realBounds.y + api.settings.player.scrollOffsetY;
+        if (y <= top + 1) y = 0;
+      }
+      scrollToY(el, y, speed);
+    };
     setLoading(false);
     api.scoreLoaded.on(onScore);
     api.renderFinished.on(() => setLoading(false));
@@ -581,25 +591,28 @@ export function createTabs(root, { engine, store, chain }) {
       b.setAttribute('aria-pressed', t === track);
       b.innerHTML = `<span class="trk-lvl"><i></i></span>${icon(inst.icon, 'trk-ic')}`;
       b.append(el('span', 'trk-name', short[i]));
-      if (mix.mute[i] && !mix.solo[i]) b.insertAdjacentHTML('beforeend', icon('volumeOff', 'trk-off'));
       const state = mix.mute[i] ? ' · muted' : soloOn && !mix.solo[i] ? ' · silent: another track is soloed' : '';
       b.title = `${t.name || `Track ${i + 1}`}\n${inst.label}${state}${t === track ? '\nOn screen now' : '\nClick to show and play this track'}`;
       b.addEventListener('click', () => {
         if (t !== track) selectTrack(i, true);
       });
-      const s = el('button', 'trk-s');
-      s.innerHTML = icon('solo');
+      const s = el('button', 'trk-btn trk-s', 'S');
       s.setAttribute('aria-pressed', !!mix.solo[i]);
       s.setAttribute('aria-label', 'Solo: ' + short[i]);
       s.title = mix.solo[i] ? 'Solo is on: click to hear all tracks again' : 'Solo: hear only this track\nCtrl+click: add it to the tracks already soloed';
       s.addEventListener('click', (e) => soloTrack(i, e.ctrlKey || e.metaKey || e.shiftKey));
-      chip.append(b, s);
+      const m = el('button', 'trk-btn trk-m', 'M');
+      m.setAttribute('aria-pressed', !!mix.mute[i]);
+      m.setAttribute('aria-label', 'Mute: ' + short[i]);
+      m.title = mix.mute[i] ? 'Muted: click to hear the track again' : 'Mute the track';
+      m.addEventListener('click', () => setMix('mute', i, !mix.mute[i]));
+      chip.append(b, s, m);
       return chip;
     });
     const focused = document.activeElement;
     const index = focused.closest('.trk')?.dataset.meter;
     ref.trkList.replaceChildren(...chips);
-    if (index != null) chips[index]?.querySelector(focused.matches('.trk-s') ? '.trk-s' : '.trk-main')?.focus({preventScroll:true});
+    if (index != null) chips[index]?.querySelector(focused.matches('.trk-btn') ? '.' + focused.classList[1] : '.trk-main')?.focus({preventScroll:true});
     const selected = chips[index ?? track.index];
     if (selected && ref.trkList.scrollHeight > ref.trkList.clientHeight)
       selected.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -806,6 +819,17 @@ export function createTabs(root, { engine, store, chain }) {
   }
 
   function onScore(s) {
+    // Синтезатор хранит соло и mute по MIDI-каналам и при смене песни их не сбрасывает. Соло прошлой песни
+    // на канале, которого в новой нет, глушило бы всю новую песню — у табов из одной дорожки звука не было совсем.
+    // api.changeTrackSolo тут не годится: дорожки он ищет по номеру в уже новой песне.
+    if (score && score !== s && api.player) {
+      for (const t of score.tracks) {
+        for (const ch of [t.playbackInfo.primaryChannel, t.playbackInfo.secondaryChannel]) {
+          api.player.setChannelSolo(ch, false);
+          api.player.setChannelMute(ch, false);
+        }
+      }
+    }
     score = s;
     levels = [];
     closePop();
@@ -994,7 +1018,10 @@ export function createTabs(root, { engine, store, chain }) {
   }
 
   // ---------- события интерфейса ----------
-  ref.open.addEventListener('click', () => ref.input.click());
+  ref.open.addEventListener('click', () => {
+    closePop();
+    ref.input.click();
+  });
   ref.open2.addEventListener('click', () => ref.input.click());
   ref.demo.addEventListener('click', () => openDemo().catch(() => {}));
   ref.input.addEventListener('change', () => {
@@ -1027,6 +1054,8 @@ export function createTabs(root, { engine, store, chain }) {
     if (!api) return;
     cancelArm();
     api.stop();
+    // остановленный плеер лист не прокручивает; без выделенных тактов «в начало» — это верх листа с заголовком
+    if (!api.playbackRange) ref.scroll.scrollTo({ top: 0 });
   });
   ref.progress.addEventListener('click', (e) => {
     if (!ready || !endTime) return;
@@ -1250,7 +1279,7 @@ export function createTabs(root, { engine, store, chain }) {
       return api;
     },
     search() {
-      if (!engine.isNative) return ref.open.focus();
+      if (!engine.isNative) return (ref.transport.hidden ? ref.open2 : ref.more).focus();
       if (!opts.lib) setLibOpen(true);
       const input = ref.lib.querySelector('.lb-search input');
       input.focus();

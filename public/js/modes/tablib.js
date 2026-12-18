@@ -185,8 +185,6 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
   host.innerHTML = `
     <div class="lb-head">
       <b>Library</b><span class="lb-count" data-ref="count"></span>
-      <button class="ib ib-sm" data-ref="pick" title="Choose your tabs folder" aria-label="Choose folder">${icon('folder')}</button>
-      <button class="ib ib-sm" data-ref="refresh" title="Re-read the folder" aria-label="Refresh">${icon('refresh')}</button>
     </div>
     <a class="lb-add" href="https://www.songsterr.com/" data-ref="ssBtn" target="_blank" rel="noopener">Songsterr ${icon('external')}</a>
     <label class="lb-search" data-ref="search">${icon('search')}<input data-ref="q" placeholder="Song, band, album" spellcheck="false" aria-label="Search the library"></label>
@@ -196,7 +194,10 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
       <div class="lb-menu" data-ref="sortMenu" role="menu" aria-label="Sort" hidden></div>
     </div>
     <div class="lb-list" data-ref="list"></div>
-    <div class="lb-foot" data-ref="foot"></div>`;
+    <div class="lb-foot" data-ref="foot" hidden>
+      <button class="lb-dir" data-ref="pick" title="Change the tabs folder">${icon('folder')}<span data-ref="dir"></span></button>
+      <button class="ib ib-sm" data-ref="refresh" title="Re-read the folder" aria-label="Refresh">${icon('refresh')}</button>
+    </div>`;
   const ref = {};
   for (const n of host.querySelectorAll('[data-ref]')) ref[n.dataset.ref] = n;
 
@@ -557,14 +558,16 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
   function render() {
     ref.pdfOnly.setAttribute('aria-pressed', showPdf);
     ref.sortLabel.textContent = SORT_LABEL[sort];
-    ref.foot.textContent = dir || '';
-    ref.foot.title = dir || '';
+    ref.foot.hidden = !native || !dir;
+    ref.dir.textContent = dir || '';
+    ref.pick.setAttribute('aria-label', 'Change the tabs folder: ' + (dir || ''));
+    ref.pick.title = dir ? `${dir}\nClick to choose another folder` : 'Choose your tabs folder';
     const list = ref.list;
     const scroll = resetScroll ? 0 : list.scrollTop;
     resetScroll = false;
     list.replaceChildren();
     if (!native) {
-      list.append(el('p', 'lb-note', 'The tabs folder library works in the Poly Amp app. Here you can open a file with the “Open” button.'));
+      list.append(el('p', 'lb-note', 'The tabs folder library works in the Poly Amp app. Here you can drop a file onto the page or press Ctrl+O.'));
       if (outside.length) list.append(section({ id: RECENT_KEY, name: 'Recent', items: outside.map((o) => ({ outside: o })), recent: true }, false));
       ref.count.textContent = '';
       return;
@@ -704,7 +707,7 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
     render();
     engine.tabsLib();
   });
-  ref.pick.hidden = ref.refresh.hidden = ref.search.hidden = ref.filters.hidden = !native;
+  ref.search.hidden = ref.filters.hidden = !native;
 
   if (native) {
     engine.on('tabsLib', (m) => {
