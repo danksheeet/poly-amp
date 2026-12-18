@@ -1,6 +1,6 @@
 {
   "name": "poly-amp",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "Poly Amp: free guitar amp simulator and practice app for Windows (web version of the UI)",
