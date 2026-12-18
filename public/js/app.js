@@ -201,7 +201,7 @@ for (const r of MIX) {
   Object.assign(input, pct ? { min: 0, max: 100, step: 1 } : { min: -40, max: 6, step: 0.1 });
   input.setAttribute('aria-label', r.name + ' volume');
   const home = pct ? (r.tabs ? 100 : 80) : 0; // двойной клик возвращает сюда
-  input.title = `Double-click: ${pct ? home + ' %' : '0 dB'}`;
+  input.title = `Double-click: ${pct ? home + '%' : '0 dB'}`;
   const setRow = (v) => {
     if (r.tabs) views.tabs.setVolume(v);
     else chain.setGlobal(r.level, r.scale ? v / r.scale : v, 'mix');
@@ -215,14 +215,14 @@ for (const r of MIX) {
   mixRows.push({ r, row, mute, input, out });
 }
 // у ползунков громкости дорожка слева от ручки залита цветом (--v в style.css)
-const fillRange = (i) => i.style.setProperty('--v', ((i.value - i.min) / (i.max - i.min)) * 100 + '%');
+function fillRange(i) { i.style.setProperty('--v', ((i.value - i.min) / (i.max - i.min)) * 100 + '%'); }
 function syncMix() {
   for (const { r, row, mute, input, out } of mixRows) {
     const v = r.tabs ? views.tabs.volume : chain.global(r.level) * (r.scale || 1);
     const muted = !!r.mute && chain.global(r.mute) > 0.5;
     input.value = v;
     fillRange(input);
-    out.textContent = muted ? 'Muted' : r.tabs || r.scale ? Math.round(v) + ' %' : dbText(v);
+    out.textContent = muted ? 'Muted' : r.tabs || r.scale ? Math.round(v) + '%' : dbText(v);
     row.classList.toggle('is-muted', muted);
     mute.setAttribute('aria-pressed', muted);
   }
@@ -500,7 +500,7 @@ function setupNative() {
   // громкость клика и нот-подсказок — в окошке метронома; громкость и mute гитары — в микшере мастера
   const mVol = $('mVol');
   mVol.value = chain.global('synth.level') * 100;
-  const showLevel = () => { $('mLevel').value = mVol.value + '%'; };
+  const showLevel = () => { $('mLevel').value = mVol.value + '%'; fillRange(mVol); };
   showLevel();
   mVol.addEventListener('input', () => {
     showLevel();
@@ -633,6 +633,7 @@ function setBpm(v) {
   mBpm.textContent = metro.bpm;
   tempoField.value = metro.bpm;
   mRange.value = metro.bpm;
+  fillRange(mRange);
   mRange.setAttribute('aria-valuetext', metro.bpm + ' BPM');
   store.set('bpm', metro.bpm);
   if (metro.running) metro.apply();

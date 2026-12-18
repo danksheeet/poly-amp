@@ -439,7 +439,9 @@ main { width: 100%; min-width: 0; margin: 0 auto; padding: 14px 20px 16px; }
 .sp-foot { margin: 16px 0 0; color: var(--ink-3); font-size: 13.5px; }
 .sp-foot a { color: var(--accent-2); text-decoration: underline; text-underline-offset: 2px; }
 .sp-log { margin-top: 6px; }
-.sp-log-btn { padding: 2px 8px; margin: 0 2px; border-radius: 4px; color: var(--accent); font-size: 13.5px; font-weight: 600; }
+/* «Copy the error log» — такая же ссылка, как «Tell us on GitHub» строкой выше, без кнопочных отступов */
+.sp-foot .btn.sp-log-btn { display: inline; height: auto; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; color: var(--accent-2); font: inherit; text-transform: none; letter-spacing: normal; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.sp-foot .btn.sp-log-btn:hover { background: none; color: var(--accent); }
 
 /* горячие клавиши: кнопка в шапке и окно со списком */
 .keys-btn { display: inline-flex; align-items: center; padding: 8px 9px; border-color: transparent; background: transparent; color: var(--ink-3); }
@@ -683,7 +685,7 @@ html[data-view="play"] .hear-slot > .meter { visibility: hidden; }
 .ib-play {
   width: 46px;
   height: 46px;
-  border-radius: 50%;
+  border-radius: 4px;
   color: #fff;
   background: var(--accent);
 }
@@ -796,16 +798,11 @@ html[data-view="play"] .hear-slot > .meter { visibility: hidden; }
   border-radius: 0;
   background: var(--card);
 }
-.tb-top { border-top-width: 1px; border-radius: var(--r-lg) var(--r-lg) 0 0; }
 .tb > .notice, .tb > .tb-score, .tb > .tb-fret { margin-top: 10px; }
 .ib-lbl { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 8px; font-size: 13px; font-weight: 600; }
 .ib-lbl .ic { width: 20px; height: 20px; }
-.tb-song { flex: 0 1 auto; min-width: 140px; display: flex; align-items: baseline; gap: 4px; overflow: hidden; white-space: nowrap; }
-.tb-song b { font: 650 17px/1.3 var(--display); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; }
-.tb-song span { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; }
-/* звёздочка «в избранное» сразу за названием; она же отодвигает режимы вправо */
-.tb-fav { margin: 0 auto 0 -6px; color: var(--ink-3); }
-.tb-fav[hidden] + * { margin-left: auto; }
+/* звёздочка «в избранное» — сразу за названием песни над листом */
+.tb-fav { color: var(--ink-3); }
 .tb-fav:hover:not(:disabled) { color: #ff9749; background: color-mix(in srgb, #ff9749 12%, transparent); }
 .tb-fav.is-on { color: #ff9749; }
 .tb-fav.is-on .star-body, .lb-fav.is-on .star-body, .lb-group.is-fav .lb-chev .star-body { fill: currentColor; }
@@ -953,7 +950,7 @@ html[data-view="play"] .hear-slot > .meter { visibility: hidden; }
 .tb-pop-head small { font-weight: 500; font-size: 12px; color: var(--ink-3); }
 .tb-pop-note { margin: 8px 4px 2px; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
 .tb-mixer { width: 600px; }
-.mx-row { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto auto 170px 30px; align-items: center; gap: 4px 6px; padding: 4px 4px 4px 8px; border-radius: 4px; }
+.mx-row { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto auto 170px 40px; align-items: center; gap: 4px 6px; padding: 4px 4px 4px 8px; border-radius: 4px; }
 /* индикатор: дорожка сейчас играет (вспышка на каждую ноту, затухает) */
 .mx-meter { width: 6px; height: 28px; display: flex; align-items: flex-end; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
 .mx-meter i { display: block; width: 100%; height: 100%; transform-origin: bottom; transform: scaleY(var(--lvl, 0)); background: linear-gradient(0deg, var(--good), #8ef0c6); transition: transform 0.1s linear; }
@@ -970,6 +967,7 @@ html[data-view="play"] .hear-slot > .meter { visibility: hidden; }
 .mx-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .mx-txt b { font-size: 14px; font-weight: 620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mx-txt small { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx-row :is(.mx-solo, .mx-mute) { font-size: 12px; font-weight: 800; background: var(--fill); }
 .mx-row .ib[aria-pressed="true"] { background: var(--bad-soft); color: var(--bad); }
 .mx-row .mx-solo[aria-pressed="true"] { background: color-mix(in srgb, var(--warn) 20%, transparent); color: #ff9749; }
 .mx-row input[type="range"] { width: 100%; }
@@ -1555,7 +1553,8 @@ body { background: var(--bg); }
 .area { display: flex; align-items: center; gap: 10px; background: #161819; border-radius: 2px; padding: 9px 17px; }
 .area svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2.2; fill: none; }
 .area:hover { background: #2f3132; }
-.area[aria-pressed=true], .seg button[aria-pressed=true], .chip[aria-pressed=true], .ib-play, .btn-primary {
+/* выбранный вариант (скорость, размер такта, фильтр PDF) — мягкой подсветкой, как в метрономе; заливка — только у главных действий */
+.area[aria-pressed=true], .seg button[aria-pressed=true], .ib-play, .btn-primary {
   background: var(--accent); color: var(--graphite); box-shadow: none;
 }
 .area, .tuner-btn, .btn-primary, .pl-bypass, .audio-chip, .ms-label, .cpu,
@@ -1734,20 +1733,13 @@ body { background: var(--bg); }
 /* Tabs */
 .tb-shell { gap: 10px; }
 .tb-top, .tb-transport { background: #181a1b; }
-.tb-top { padding-block: 9px; }
-.tb-song b { font-size: 20px; }
 .tb-time { color: #d3d5d6; }
 .tb-progress::before, .tb-progress i { height: 5px; border-radius: 0; }
 .tb-tracks { background: #0f1112; padding-block: 8px; }
 .trk { border-radius: 3px; }
-.trk.is-active { background: var(--accent); color: #101213; border-color: var(--accent); }
-.trk.is-active :is(.trk-ic,.trk-btn) { color: #181a1b; }
-.trk.is-active .trk-btn { border-left-color: #14161733; }
-.trk.is-active .trk-lvl { background: #94d9f8; }
-.trk.is-active .trk-lvl i { background: #141617; }
-.trk.is-active .trk-btn:hover { color: #181a1b; background: #14161722; }
-.trk.is-active .trk-s[aria-pressed=true] { color: white; background: #a6340b; }
-.trk.is-active .trk-m[aria-pressed=true] { color: white; background: #b3261e; }
+/* выбранная дорожка — как любая включённая кнопка: голубая рамка и мягкий фон; залит акцентом только Play */
+.trk.is-active { background: var(--accent-soft); color: var(--ink); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.trk.is-active .trk-btn { border-left-color: color-mix(in srgb, var(--accent) 25%, transparent); }
 .tb-score { background: #212527; border: 1px solid #373e40; border-radius: 4px; color-scheme: dark; }
 .tb-paper { color: var(--ink); }
 .tb-at .at-cursor-bar { background: #94d9f81f; }
@@ -1827,17 +1819,8 @@ body { background: var(--bg); }
   .slot .slot-grip { width: 0; overflow: hidden; }
   .slot:not(.is-free) { cursor: grab; }
   .slot-txt b { font-size: 13px; }
-  .lib-open .tb-transport { column-gap: 4px; }
-  .lib-open .tb-transport .ib-lbl:not([data-ref=hwBtn]) span { display: none; }
-  .lib-open .tb-transport .ib:not(.ib-play,.ib-lbl[data-ref=hwBtn]) { width: 33px; padding-inline: 0; justify-content: center; }
-  .lib-open .tb-time { min-width: 122px; margin-inline: 4px; gap: 6px; }
 }
 @media (max-width: 1080px) {
-  .lib-open .tb-transport .ib-lbl span { display: none; }
-  .lib-open .tb-transport .ib-lbl[data-ref=hwBtn] { width: 33px; padding: 0; justify-content: center; }
-  .lib-open .tb-chip { padding-inline: 7px; }
-  .lib-open .tb-transport { column-gap: 3px; }
-  .lib-open .tb-sep { margin-inline: 1px; }
   .pb-item { padding-left: 5px; gap: 7px; }
   .pb-item.is-deep { padding-left: 16px; }
   .pb-item .pb-add:not(:focus-visible) { width: 18px; }

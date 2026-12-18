@@ -126,16 +126,12 @@ export function createTabs(root, { engine, store, chain }) {
     <aside class="tb-lib" data-ref="lib" aria-label="Tab library"></aside>
     <div class="tb">
       <div class="tb-head">
-        <div class="tb-top">
-          <button class="ib" data-ref="libBtn" aria-pressed="false" title="Library: tabs from your folder and recent files" aria-label="Library">${icon('library')}</button>
-          <input type="file" accept="${ACCEPT}" data-ref="input" hidden>
-          <div class="tb-song"><b data-ref="title"></b><span data-ref="artist"></span></div>
-          <button class="ib tb-fav" data-ref="fav" aria-pressed="false" hidden title="Add to Favorites" aria-label="Favorite">${icon('star')}</button>
-        </div>
+        <button class="ib tb-libbtn" data-ref="libBtn" aria-pressed="false" title="Show the library: tabs from your folder and recent files" aria-label="Show the library">${icon('library')}</button>
+        <input type="file" accept="${ACCEPT}" data-ref="input" hidden>
 
         <div class="tb-transport" data-ref="transport" hidden>
-          <button class="ib" data-ref="rewind" title="Back to start (Home)" aria-label="Back to start">${icon('rewind')}</button>
           <button class="ib ib-play" data-ref="start" aria-label="Play" title="Play (Space)">${icon('play')}</button>
+          <button class="ib" data-ref="rewind" title="Back to start (Home)" aria-label="Back to start">${icon('rewind')}</button>
           <button class="tb-chip tb-arm" data-ref="arm" aria-pressed="false">${icon('guitar')}<span>Start on input</span></button>
           <div class="tb-time">
             <span data-ref="time">0:00</span>
@@ -196,7 +192,7 @@ export function createTabs(root, { engine, store, chain }) {
         </div>
         <div class="tb-paper" data-ref="paper" hidden>
           <header class="tb-heading" data-ref="heading">
-            <h2><span data-ref="scoreTitle"></span> <span data-ref="scoreArtist"></span></h2>
+            <h2><span data-ref="scoreTitle"></span> <span data-ref="scoreArtist"></span><button class="ib tb-fav" data-ref="fav" aria-pressed="false" hidden title="Add to Favorites" aria-label="Favorite">${icon('star')}</button></h2>
             <div data-ref="part"></div>
           </header>
           <div class="tb-at" data-ref="at"></div>
@@ -551,11 +547,20 @@ export function createTabs(root, { engine, store, chain }) {
   }
 
   // ---------- строка дорожек над табом: переключение одним кликом ----------
-  // В файлах Songsterr имя дорожки — «Музыкант | Инструмент | Партия» («Kirk Hammett | Fender … | Lead Guitar»):
-  // на кнопку берём партию, полное имя — в подсказку.
+  // В файлах Songsterr имя дорожки — «Музыкант | Инструмент | Партия» («Kirk Hammett | Fender … | Lead Guitar»),
+  // в Guitar Pro часто «Музыкант (Партия)» («Keith Scott (Lead Guitar)»): на кнопку берём партию, полное имя — в подсказку.
   const ROLE = /guitar|gtr|bass|drum|perc|vocal|voice|vox|choir|key|piano|organ|synth|string|violin|cello|brass|horn|trumpet|sax|flute|lead|rhythm|clean|acoustic|solo|effect|fx|delay|reverb|noise|pad|harmon/i;
+  // «Guitar 1 (Lead)» — уже инструмент, а не музыкант: такое имя не делим (слова целиком, иначе «Mickey» = «key»)
+  const INSTRUMENT = /\b(guitars?|gtrs?|bass|drums?|perc\w*|vocals?|voice|keys|keyboards?|piano|organ|synth\w*|strings?)\b/i;
+  function nameParts(name) {
+    const n = (name || '').trim();
+    if (n.includes('|')) return n.split('|').map((s) => s.trim()).filter(Boolean);
+    const m = /^(.+?)\s*\(([^()]+)\)$/.exec(n);
+    if (m && ROLE.test(m[2]) && !INSTRUMENT.test(m[1])) return [m[1].trim(), m[2].trim()];
+    return n ? [n] : [];
+  }
   function shortNames(tracks) {
-    const parts = tracks.map((t) => (t.name || '').split('|').map((s) => s.trim()).filter(Boolean));
+    const parts = tracks.map((t) => nameParts(t.name));
     const names = tracks.map((t, i) => {
       const p = parts[i];
       if (!p.length) return `Track ${i + 1}`;
@@ -606,12 +611,16 @@ export function createTabs(root, { engine, store, chain }) {
       m.setAttribute('aria-label', 'Mute: ' + short[i]);
       m.title = mix.mute[i] ? 'Muted: click to hear the track again' : 'Mute the track';
       m.addEventListener('click', () => setMix('mute', i, !mix.mute[i]));
-      chip.append(b, s, m);
+      // у единственной дорожки соло ничего не меняет — остаётся только M
+      if (score.tracks.length > 1) chip.append(b, s, m);
+      else chip.append(b, m);
       return chip;
     });
     const focused = document.activeElement;
     const index = focused.closest('.trk')?.dataset.meter;
     ref.trkList.replaceChildren(...chips);
+    // у одной дорожки микшер повторял бы Tab volume и кнопку M на плитке
+    ref.mixBtn.hidden = score.tracks.length < 2;
     if (index != null) chips[index]?.querySelector(focused.matches('.trk-btn') ? '.' + focused.classList[1] : '.trk-main')?.focus({preventScroll:true});
     const selected = chips[index ?? track.index];
     if (selected && ref.trkList.scrollHeight > ref.trkList.clientHeight)
@@ -642,7 +651,8 @@ export function createTabs(root, { engine, store, chain }) {
       pick.innerHTML = icon(inst.icon);
       const txt = el('span', 'mx-txt');
       // как на кнопках над табом: партия крупно, музыкант и инструмент мелко, полное имя — в подсказке
-      const who = (t.name || '').includes('|') ? t.name.split('|')[0].trim() : '';
+      const parts = nameParts(t.name);
+      const who = parts.length > 1 ? parts[0] : '';
       txt.append(el('b', '', short[i]), el('small', '', who ? `${who} · ${inst.label}` : inst.label));
       pick.append(txt);
       pick.title = (t.name ? t.name + '\n' : '') + (t === track ? 'This track is on screen' : 'Show and play this track');
@@ -650,9 +660,10 @@ export function createTabs(root, { engine, store, chain }) {
         closePop();
         if (t !== track) selectTrack(i, true);
       });
-      const mute = el('button', 'ib ib-sm mx-mute');
+      // S и M — буквами, как на плитках над табом
+      const mute = el('button', 'ib ib-sm mx-mute', 'M');
+      mute.setAttribute('aria-label', 'Mute: ' + short[i]);
       const syncMute = () => {
-        mute.innerHTML = icon(mix.mute[i] ? 'volumeOff' : 'volume');
         mute.setAttribute('aria-pressed', !!mix.mute[i]);
         mute.title = mix.mute[i] ? 'Unmute the track' : 'Mute the track';
       };
@@ -660,8 +671,8 @@ export function createTabs(root, { engine, store, chain }) {
         setMix('mute', i, !mix.mute[i]);
         syncMixer();
       });
-      const solo = el('button', 'ib ib-sm mx-solo');
-      solo.innerHTML = icon('solo');
+      const solo = el('button', 'ib ib-sm mx-solo', 'S');
+      solo.setAttribute('aria-label', 'Solo: ' + short[i]);
       const syncSolo = () => {
         solo.setAttribute('aria-pressed', !!mix.solo[i]);
         solo.title = mix.solo[i] ? 'Unsolo' : 'Solo: hear only this track (and other soloed ones)';
@@ -679,11 +690,11 @@ export function createTabs(root, { engine, store, chain }) {
       vol.value = Math.round((mix.vol[i] ?? 1) * 100);
       vol.setAttribute('aria-label', 'Volume: ' + (t.name || `track ${i + 1}`));
       vol.title = 'Volume (double-click: 100)';
-      const val = el('span', 'mx-val', vol.value);
+      const val = el('span', 'mx-val', vol.value + '%');
       const setVol = (v) => {
         vol.value = v;
         vol.style.setProperty('--v', (v / 150) * 100 + '%');
-        val.textContent = v;
+        val.textContent = v + '%';
         setMix('vol', i, v / 100);
       };
       vol.style.setProperty('--v', (vol.value / 150) * 100 + '%');
@@ -699,7 +710,7 @@ export function createTabs(root, { engine, store, chain }) {
         row.classList.toggle('is-muted', !!mix.mute[i]);
         row.classList.toggle('is-silent', !audible(i));
       });
-      row.append(lvl, pick, mute, solo, vol, val);
+      row.append(lvl, pick, solo, mute, vol, val);
       box.append(row);
     });
     box.append(status);
@@ -792,7 +803,14 @@ export function createTabs(root, { engine, store, chain }) {
     // ширина листа поменялась — перерисовываем таб под неё
     if (api && score) requestAnimationFrame(() => api.render());
   }
-  ref.libBtn.addEventListener('click', () => setLibOpen(!opts.lib));
+  ref.libBtn.addEventListener('click', () => { setLibOpen(true); libHide.focus(); });
+  // открытая библиотека прячется кнопкой в своём заголовке, закрытая открывается кнопкой слева в плеере
+  const libHide = el('button', 'ib ib-sm lb-hide');
+  libHide.innerHTML = icon('panelClose');
+  libHide.title = 'Hide the library';
+  libHide.setAttribute('aria-label', 'Hide the library');
+  libHide.addEventListener('click', () => { setLibOpen(false); ref.libBtn.focus(); });
+  ref.lib.querySelector('.lb-head').append(libHide);
 
   async function openFile(file) {
     if (!file) return;
@@ -837,11 +855,8 @@ export function createTabs(root, { engine, store, chain }) {
     ref.paper.hidden = false;
     ref.transport.hidden = false;
     ref.tracks.hidden = false;
-    ref.title.textContent = s.title || (fileName ? fileTitle : '') || 'Untitled';
-    ref.title.parentElement.title = [ref.title.textContent,s.artist,s.subTitle].filter(Boolean).join(' — ');
-    ref.artist.textContent = s.artist || '';
-    ref.scoreTitle.textContent = ref.title.textContent;
-    ref.scoreArtist.textContent = ref.artist.textContent;
+    ref.scoreTitle.textContent = s.title || (fileName ? fileTitle : '') || 'Untitled';
+    ref.scoreArtist.textContent = s.artist || '';
     ref.scroll.scrollTop = 0;
     syncFav();
     ref.time.textContent = '0:00';
@@ -989,9 +1004,9 @@ export function createTabs(root, { engine, store, chain }) {
     ref.start.innerHTML = icon(playing ? 'pause' : 'play');
     ref.start.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     ref.start.title = (playing ? 'Pause' : 'Play') + ' (Space)';
-    ref.speedOut.textContent = opts.speed + ' %';
+    ref.speedOut.textContent = opts.speed + '%';
     ref.volBtn.innerHTML = icon(opts.volume === 0 ? 'volumeOff' : opts.volume < 45 ? 'volumeLow' : 'volume');
-    ref.volBtn.setAttribute('aria-label', `Tab volume: ${opts.volume} %`);
+    ref.volBtn.setAttribute('aria-label', `Tab volume: ${opts.volume}%`);
     for (const k of ['loop', 'metro', 'countIn']) ref[k].setAttribute('aria-pressed', !!opts[k]);
     ref.fretBtn.setAttribute('aria-pressed', !!opts.fret);
     ref.profile.setAttribute('aria-pressed', opts.profile === 'both');
@@ -1063,6 +1078,8 @@ export function createTabs(root, { engine, store, chain }) {
     api.timePosition = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * endTime;
   });
 
+  // ползунок с залитой дорожкой слева от ручки — как в микшере и в окне Mix
+  const fillRange = (i) => i.style.setProperty('--v', ((i.value - i.min) / (i.max - i.min)) * 100 + '%');
   function setSpeed(v) {
     opts.speed = Math.max(25, Math.min(125, v));
     saveOpts();
@@ -1070,7 +1087,10 @@ export function createTabs(root, { engine, store, chain }) {
     syncTransport();
     if (popFor !== ref.speedBtn) return;
     const slider = ref.pop.querySelector('input[type="range"]');
-    if (slider) slider.value = opts.speed;
+    if (slider) {
+      slider.value = opts.speed;
+      fillRange(slider);
+    }
     for (const c of ref.pop.querySelectorAll('.chip')) c.setAttribute('aria-pressed', +c.dataset.v === opts.speed);
   }
   function stepSpeed(dir) {
@@ -1101,9 +1121,9 @@ export function createTabs(root, { engine, store, chain }) {
       box.classList.add('tb-speed-pop');
       box.append(el('div', 'tb-pop-head', 'Speed'));
       const chips = el('div', 'chips');
-      const slider = el('input');
+      const slider = el('input', 'range-fill');
       for (const v of SPEEDS) {
-        const c = el('button', 'chip', v + ' %');
+        const c = el('button', 'chip', v + '%');
         c.dataset.v = v;
         c.addEventListener('click', () => setSpeed(v));
         chips.append(c);
@@ -1124,37 +1144,41 @@ export function createTabs(root, { engine, store, chain }) {
       box.classList.add('tb-vol-pop');
       const head = el('div', 'tb-pop-head', 'Tab volume');
       const val = el('span', 'mx-val');
-      const slider = el('input');
+      const slider = el('input', 'range-fill');
       slider.type = 'range';
       slider.min = 0;
       slider.max = 100;
       slider.step = 5;
       slider.value = opts.volume;
       slider.setAttribute('aria-label', 'Tab volume');
-      val.textContent = opts.volume + ' %';
+      val.textContent = opts.volume + '%';
+      fillRange(slider);
       slider.addEventListener('input', () => {
+        fillRange(slider);
         opts.volume = +slider.value;
-        val.textContent = opts.volume + ' %';
+        val.textContent = opts.volume + '%';
         saveOpts();
         applyPlayer();
         syncTransport();
       });
       const row = el('div', 'tb-vol-row');
       row.append(slider, val);
-      box.append(head, row, el('p', 'tb-pop-note', 'Individual instrument volumes are under “Tracks”.'));
+      box.append(head, row, el('p', 'tb-pop-note', 'Single-track volumes are in Mixer, beside the track tiles.'));
       // реверберация: синтезатор табов звучит сухо, немного «комнаты» делает его живее
       const rvHead = el('div', 'tb-pop-head', 'Reverb');
-      const rvVal = el('span', 'mx-val', opts.reverb + ' %');
-      const rv = el('input');
+      const rvVal = el('span', 'mx-val', opts.reverb + '%');
+      const rv = el('input', 'range-fill');
       rv.type = 'range';
       rv.min = 0;
       rv.max = 100;
       rv.step = 5;
       rv.value = opts.reverb;
       rv.setAttribute('aria-label', 'Reverb');
+      fillRange(rv);
       rv.addEventListener('input', () => {
+        fillRange(rv);
         opts.reverb = +rv.value;
-        rvVal.textContent = opts.reverb + ' %';
+        rvVal.textContent = opts.reverb + '%';
         saveOpts();
         setTabReverb(opts.reverb / 100);
       });

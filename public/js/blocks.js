@@ -3,7 +3,7 @@
 const knob10 = (v) => (v * 10).toFixed(1);
 const db = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' dB';
 const dbInt = (v) => Math.round(v) + ' dB';
-const pct = (max) => (v) => Math.round((v / max) * 100) + ' %';
+const pct = (max) => (v) => Math.round((v / max) * 100) + '%';
 const hz = (v) => v.toFixed(2) + ' Hz';
 
 const k = (label, def = 0.5) => ({ label, min: 0, max: 1, def, fmt: knob10 });

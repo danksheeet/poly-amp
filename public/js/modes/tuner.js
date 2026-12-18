@@ -12,7 +12,7 @@ export function createTuner(root, { engine }) {
         <div class="gauge-track"></div>
         <div class="gauge-zone"></div>
         ${[-50, -25, 0, 25, 50]
-          .map((c) => `<div class="gauge-tick${c === 0 ? ' mid' : ''}" style="left:${50 + c}%"><span>${c > 0 ? '+' + c : c}</span></div>`)
+          .map((c) => `<div class="gauge-tick${c === 0 ? ' mid' : ''}" style="left:${50 + c}%"><span>${c > 0 ? '+' + c : c < 0 ? '−' + -c : c}</span></div>`)
           .join('')}
         <div class="gauge-needle"></div>
       </div>

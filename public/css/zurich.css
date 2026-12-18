@@ -179,7 +179,7 @@ html[data-view=play] body .rig {
 .tb .tb-fret .mk text { font-size:18px; }
 .tb .tb-fret:has(.tb-pop-note) { height:auto; }
 html[data-view=tabs] .tb.has-fret .tb-score { min-height:110px; }
-@media(max-width:1200px) {
+@media(max-width:1060px) {
   .lib-open .tb .tb-transport { gap:2px; padding:4px 6px; }
   .lib-open .tb .tb-transport .ib:not(.ib-play) { width:30px; height:34px; padding:0; justify-content:center; }
   .lib-open .tb .tb-transport .ib-lbl span { display:none; }
@@ -199,27 +199,17 @@ html[data-view=tabs] .tb.has-fret .tb-score { min-height:110px; }
 .mix-pop,.mt-pop { max-height:calc(100dvh - var(--mast) - 18px); overflow-y:auto; }
 
 
-@media(max-width:1040px) {
+@media(max-width:860px) {
   .lib-open .tb .tb-transport { column-gap:1px; padding-inline:4px; }
   .lib-open .tb .tb-transport .ib:not(.ib-play) { width:29px; }
   .lib-open .tb-time { min-width:94px; margin-inline:1px; }
   .lib-open .tb-sep { display:none; }
 }
-.tb .tb-mixer .tb-pop-head { position:sticky; top:-17px; z-index:1; background:var(--card); padding-block:8px; }
+.tb .tb-pop { padding-top:12px; }
+.tb .tb-mixer .tb-pop-head { position:sticky; top:-12px; z-index:1; background:var(--card); padding-block:8px; }
 .z-fader output { white-space:nowrap; }
 
 
-/* Give long song names the remaining space without wrapping playback controls. */
-@media(min-width:761px) {
-  .tb .tb-top { flex-wrap:nowrap; }
-  .tb .tb-song { flex:1 1 0; min-width:0; }
-  .tb-song b { min-width:0; }
-  .tb-song span:not(:empty) { max-width:40%; }
-  .tb .tb-top > :is(button,.seg) { flex:none; }
-}
-@media(max-width:960px) {
-  .lib-open .tb-top { gap:6px; }
-}
 
 
 .top .brand svg { width:.94em; height:.78em; }
@@ -340,9 +330,6 @@ html[data-view=tabs] main:has(> #view-tabs:not([hidden])) { padding:0 var(--gutt
 .tb-lib .lb-dir { padding-inline:3px 6px; }
 .tb-lib .lb-note.bad { color:var(--bad); }
 .tb > :is(.tb-top,.tb-tracks,.tb-transport) { border-width:0 0 1px; border-radius:0; padding-inline:0; background:none; }
-.tb .tb-top { padding-top:0; }
-.tb .tb-song b { font-weight:700; }
-.tb .tb-top .btn { text-transform:none; letter-spacing:-.02em; font-size:14px; }
 .tb .tb-fret { background:none; border:0; border-top:1px solid var(--rule); border-radius:0; }
 @media(max-width:1100px) {
   .tb-shell { gap:10px; padding-top:8px; }
@@ -563,26 +550,32 @@ html[data-view=tabs] main:has(> #view-tabs:not([hidden])) { padding:0 var(--gutt
 #loadSettings { background:none; border:0; padding:5px 0; font-weight:700; white-space:nowrap; }
 #loadSettings:hover { text-decoration:underline; }
 
-.tb-head { display:flex; flex-wrap:wrap; align-items:center; border-bottom:1px solid var(--rule); }
-.tb .tb-head .tb-top,.tb .tb-head .tb-transport { min-width:0; border:0; padding:4px 0; gap:5px; }
-.tb .tb-head .tb-top { flex:1 1 300px; flex-wrap:nowrap; }
-.tb .tb-head .tb-transport { flex:2 1 570px; }
-.tb-head .tb-song { flex:0 1 auto; min-width:0; flex-direction:column; align-items:stretch; gap:0; margin-inline:5px; }
-.tb .tb-head .tb-song b { font-size:16px; letter-spacing:-.02em; }
-.tb-head .tb-song span { font-size:12px; }
-.tb-head .tb-song span:not(:empty) { max-width:none; }
-.tb .tb-head .tb-time { min-width:135px; margin:0 5px; gap:6px; }
-.tb-head .ib-play { width:38px; height:38px; }
+.tb-head { display:flex; align-items:center; gap:6px; border-bottom:1px solid var(--rule); }
+/* название песни — крупно над листом, а шапка целиком отдана плееру: Play первым, полоса времени во всю ширину */
+.tb .tb-head .tb-transport { flex:1 1 auto; min-width:0; border:0; padding:4px 0; gap:5px; }
+.tb .tb-head .tb-time { min-width:135px; margin:0 8px; gap:8px; }
+.tb-head .ib-play { width:38px; height:38px; border-radius:4px; }
+.tb-head .ib-play .ic { width:20px; height:20px; }
+/* библиотека открыта — её прячет кнопка в её заголовке; закрыта — кнопка открыть стоит слева от плеера */
+.tb-head > .tb-libbtn { margin-block:4px; }
+.tb-head > .tb-libbtn:has(+ input + .tb-transport:not([hidden])) { margin-right:6px; box-shadow:7px 0 0 -6px var(--rule); }
+.lib-open .tb-head > .tb-libbtn { display:none; }
+.lib-open .tb-head:has(> .tb-transport[hidden]) { display:none; }
+.tb-lib .lb-head .lb-hide { margin:-6px -4px -6px auto; color:var(--ink-3); }
+.tb-lib .lb-head .lb-hide:hover { color:var(--ink); }
+.tb-heading .tb-fav { width:34px; height:34px; margin-left:.2em; vertical-align:-5px; }
+.tb-heading .tb-fav .ic { width:22px; height:22px; }
 /* все кнопки плеера одного вида: без рамки, подсветка при наведении, включённая — акцентом */
 .tb-head .tb-chip { white-space:nowrap; padding-inline:8px; border-color:transparent; background:none; }
-.tb-head .tb-chip:hover,.tb-head .tb-chip[aria-expanded=true] { border-color:transparent; background:var(--fill); }
-.tb-head .tb-fav { margin:0 auto 0 0; }
+.tb-head .tb-chip,.tb-head .tb-chip .ic { color:var(--ink-2); }
+.tb-head .tb-chip:hover,.tb-head .tb-chip[aria-expanded=true] { border-color:transparent; background:var(--fill); color:var(--ink); }
 .tb-head .tb-arm { min-width:128px; justify-content:center; }
 .tb-arm[aria-pressed=true] .ic { color:inherit; }
 .tb-arm[aria-pressed=true],.tb-head .tb-arm[aria-pressed=true]:hover { color:var(--accent); background:var(--accent-soft); border-color:transparent; }
 .tb-arm:disabled { opacity:.4; }
 .tb-options { display:grid; gap:3px; }
 .tb-options > .ib,.tb-options > div { display:flex; width:100%; align-items:center; justify-content:flex-start; gap:10px; padding:0 10px; font-size:14px; }
+.tb-options > div { font-weight:inherit; color:var(--ink-2); padding-left:40px; }
 .tb-options > div button:first-child { margin-left:auto; }
 .tb-options > hr { width:100%; margin:3px 0; border:0; border-top:1px solid var(--rule); }
 .tb-options kbd { margin-left:auto; font-size:11px; color:var(--ink-3); }
@@ -590,4 +583,4 @@ html[data-view=tabs] main:has(> #view-tabs:not([hidden])) { padding:0 var(--gutt
 
 .tb-heading { text-align:center; padding:12px 24px 0; overflow-wrap:anywhere; color:var(--ink-2); font-size:14px; }
 .tb-heading h2 { margin:0 0 4px; font:750 clamp(22px,2vw,30px)/1.2 var(--display); letter-spacing:-.035em; color:var(--ink); }
-.tb-heading [data-ref=scoreArtist]:not(:empty) { color:var(--accent); margin-left:.3em; }
+.tb-heading [data-ref=scoreArtist]:not(:empty) { color:var(--ink-3); margin-left:.3em; }

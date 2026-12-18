@@ -44,13 +44,13 @@
             <label class="mt-value"><input id="mBpmBig" type="text" maxlength="3" inputmode="numeric" autocomplete="off" aria-label="Tempo in BPM, 40 to 220" title="Type 40–220 BPM"><small>BPM</small></label>
             <button class="mt-step" id="mPlus" aria-label="Faster by 5 BPM">+5</button>
           </div>
-          <input type="range" id="mRange" min="40" max="220" value="90" aria-label="Tempo">
+          <input type="range" class="range-fill" id="mRange" min="40" max="220" value="90" aria-label="Tempo">
           <div class="mt-row"><span class="mt-lbl">Meter</span>
             <div id="mSig" role="group" aria-label="Time signature">
               <button data-beats="2">2/4</button><button data-beats="3">3/4</button><button data-beats="4">4/4</button><button data-beats="6">6/8</button>
             </div>
           </div>
-          <label class="mt-row native-only"><span class="mt-lbl">Volume</span><input type="range" id="mVol" min="0" max="100" value="80" title="Volume of the metronome and reference notes"><output id="mLevel" for="mVol"></output></label>
+          <label class="mt-row native-only"><span class="mt-lbl">Volume</span><input type="range" class="range-fill" id="mVol" min="0" max="100" value="80" title="Volume of the metronome and reference notes"><output id="mLevel" for="mVol"></output></label>
           <div class="mt-row mt-actions"><button id="mTap">Tap tempo</button><button id="mRun">Start</button></div>
         </div>
       </div>
