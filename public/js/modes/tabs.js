@@ -153,8 +153,9 @@ export function createTabs(root, { engine, store, chain }) {
         <input type="file" accept="${ACCEPT}" data-ref="input" hidden>
 
         <div class="tb-transport" data-ref="transport" hidden>
-          <button class="ib ib-play" data-ref="start" aria-label="Play" title="Play (Space)">${icon('play')}</button>
           <button class="ib" data-ref="rewind" title="Back to start (Home)" aria-label="Back to start">${icon('rewind')}</button>
+          <button class="ib ib-play" data-ref="start" aria-label="Play" title="Play (Space)">${icon('play')}</button>
+          <button class="ib tb-fav" data-ref="fav" aria-pressed="false" hidden title="Add to Favorites" aria-label="Favorite">${icon('star')}</button>
           <button class="tb-chip tb-arm" data-ref="arm" aria-pressed="false">${icon('guitar')}<span>Start on input</span></button>
           <div class="tb-time">
             <span data-ref="time">0:00</span>
@@ -215,7 +216,7 @@ export function createTabs(root, { engine, store, chain }) {
         </div>
         <div class="tb-paper" data-ref="paper" hidden>
           <header class="tb-heading" data-ref="heading">
-            <h2><span data-ref="scoreTitle"></span> <span data-ref="scoreArtist"></span><button class="ib tb-fav" data-ref="fav" aria-pressed="false" hidden title="Add to Favorites" aria-label="Favorite">${icon('star')}</button></h2>
+            <h2><span data-ref="scoreTitle"></span> <span data-ref="scoreArtist"></span></h2>
             <div data-ref="part"></div>
           </header>
           <div class="tb-at" data-ref="at"></div>
@@ -843,7 +844,7 @@ export function createTabs(root, { engine, store, chain }) {
     onFavChange: () => syncFav(),
   });
 
-  // ---------- избранное: звёздочка у названия открытой песни (только для песен из библиотеки) ----------
+  // ---------- избранное: звёздочка справа от Play (только для песен из библиотеки) ----------
   const libRel = () => (fileKey?.startsWith('lib:') ? fileKey.slice(4) : null);
   function syncFav() {
     const on = score && libRel() ? library.isFav(libRel()) : null;

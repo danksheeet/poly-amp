@@ -553,7 +553,7 @@ html[data-view=tabs] main:has(> #view-tabs:not([hidden])) { padding:0 var(--gutt
 #loadSettings:hover { text-decoration:underline; }
 
 .tb-head { display:flex; align-items:center; gap:6px; border-bottom:1px solid var(--rule); }
-/* название песни — крупно над листом, а шапка целиком отдана плееру: Play первым, полоса времени во всю ширину */
+/* название песни — крупно над листом, а шапка целиком отдана плееру: «в начало», Play, звезда, полоса времени во всю ширину */
 .tb .tb-head .tb-transport { flex:1 1 auto; min-width:0; border:0; padding:4px 0; gap:5px; }
 .tb .tb-head .tb-time { min-width:135px; margin:0 8px; gap:8px; }
 .tb-head .ib-play { width:38px; height:38px; border-radius:4px; }
@@ -565,8 +565,7 @@ html[data-view=tabs] main:has(> #view-tabs:not([hidden])) { padding:0 var(--gutt
 .lib-open .tb-head:has(> .tb-transport[hidden]) { display:none; }
 .tb-lib .lb-head .lb-hide { margin:-6px -4px -6px auto; color:var(--ink-3); }
 .tb-lib .lb-head .lb-hide:hover { color:var(--ink); }
-.tb-heading .tb-fav { width:34px; height:34px; margin-left:.2em; vertical-align:-5px; }
-.tb-heading .tb-fav .ic { width:22px; height:22px; }
+.tb-head .tb-fav .ic { width:20px; height:20px; }
 /* все кнопки плеера одного вида: без рамки, подсветка при наведении, включённая — акцентом */
 .tb-head .tb-chip { white-space:nowrap; padding-inline:8px; border-color:transparent; background:none; }
 .tb-head .tb-chip,.tb-head .tb-chip .ic { color:var(--ink-2); }
