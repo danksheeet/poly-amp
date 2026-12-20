@@ -1,4 +1,4 @@
-// Run from the repo root. Use the bundled alphaTab renderer for both banks.
+// Run from the repo root. Use the bundled alphaTab renderer for each available bank.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -7,7 +7,7 @@ const js = fs.readFileSync(folder + '/alphaTab.js', 'utf8');
 // Expose the internal synthesizer only in this offline test process.
 const api = {};
 new Function('exports', 'module', js.replace('var TinySoundFont = class TinySoundFont',
-  'exports.bankTest = () => ({TinySoundFont, Hydra, ByteBuffer, AlphaSynthAudioExporter, AlphaSynthMidiFileHandler, MidiFile}); var TinySoundFont = class TinySoundFont'))(api, {exports:api});
+  'exports.bankTest = () => ({TinySoundFont, Hydra, ByteBuffer, MidiFileWire, AlphaSynthAudioExporter, AlphaSynthMidiFileHandler, MidiFile}); var TinySoundFont = class TinySoundFont'))(api, {exports:api});
 const {TinySoundFont, Hydra, ByteBuffer} = api.bankTest();
 const sr = 44100;
 const all = new Set(Array.from({length:128}, (_,i)=>i));
@@ -15,10 +15,15 @@ const out = 'native/bin/previews';
 fs.mkdirSync(out, {recursive:true});
 function load(file) {
   const bank = new Hydra();
-  bank.load(ByteBuffer.fromBuffer(new Uint8Array(fs.readFileSync(file))));
+  const bytes = new Uint8Array(fs.readFileSync(file));
+  bank.load(ByteBuffer.fromBuffer(bytes), true);
+  assert.equal(bank.sampleData.buffer, bytes.buffer);
   const synth = new TinySoundFont(sr);
   synth.masterVolume = 1;
   synth.loadPresets(bank, all, all, true);
+  return configure(synth);
+}
+function configure(synth) {
   for (const ch of [0,1,2,3,4,9]) synth.channelSetVolume(ch,1);
   synth.bankNoteOn = (bank,p,k,v) => {
     const ch = bank ? 9 : p === 28 ? 3 : p >= 32 && p < 40 ? 1 : 0;
@@ -64,8 +69,7 @@ function check(file) {
   console.log(file, JSON.stringify(levels));
 }
 
-function demo(file) {
-  const s = load(file);
+function demo(file, s = load(file)) {
   const events = [];
   const beat = sr*60/106;
   function note(time, program, key, velocity, duration) {
@@ -100,25 +104,116 @@ function demo(file) {
   assert(mix.every(Number.isFinite));
   return mix;
 }
-const pairs = [['compact',out+'/compact.sf2'],['studio',folder+'/soundfont/poly-amp.sf2']];
+const pairs = [['standard',folder+'/soundfont/poly-amp.sf2']];
+if (process.argv.includes('--bench')) {
+  assert(global.gc, 'Use node --expose-gc tools/soundfont/preview.cjs --bench');
+  const bytes = new Uint8Array(fs.readFileSync(pairs[0][1]));
+  const results = [];
+  for (let i=0;i<8;i++) {
+    global.gc();
+    const bank = new Hydra();
+    const synth = new TinySoundFont(sr);
+    const start = performance.now();
+    bank.load(ByteBuffer.fromBuffer(bytes), true);
+    const parsed = performance.now();
+    synth.loadPresets(bank, new Set([25,27,28,29,30,33,34]), new Set([36,38,42,46]), true);
+    const loaded = performance.now();
+    const buffers = process.memoryUsage().arrayBuffers / 1e6;
+    const audio = demo(null,configure(synth));
+    const rendered = performance.now();
+    assert(rms(audio)>.001);
+    if(i) results.push([parsed-start,loaded-start,buffers,rendered-loaded,audio.length/2/sr]);
+  }
+  console.log('Median parse ms, total setup ms, live + pending GC buffers MB, render ms, audio seconds:',
+    results[0].map((_,i)=>results.map(r=>r[i]).sort((a,b)=>a-b)[3].toFixed(2)));
+  process.exit(0);
+}
+for(const [name,file] of [['original','original']]){
+  const sf=out+'/'+file+'.sf2';
+  if(fs.existsSync(sf)) pairs.push([name,sf]);
+}
+function checkVoices(file, takes){
+  const s=load(file);
+  const voice=(ch,program,key,art=0,v=.82)=>{
+    s.channelSetPresetNumber(ch,program,ch===9);
+    s.channelNoteOn(ch,key,v,art);
+    const live=s._voices.filter(v=>v.playingPreset!==-1);
+    assert.equal(live.length,1,'one voice per attack');
+    const r=live[0].region;
+    const x=play(s,4096);
+    assert(x.every(Number.isFinite) && rms(x)>.0001,'audible '+r.paName);
+    s.noteOffAll(true);
+    play(s,4096);
+    return {r,x};
+  };
+  for(const [ch,p,key,count] of [[0,27,52,takes],[0,30,40,takes],[9,0,38,2],[9,0,42,2]]){
+    const cycle=Array.from({length:count+1},()=>voice(ch,p,key));
+    assert.equal(new Set(cycle.map(a=>a.r.samples)).size,count);
+    assert.equal(cycle[0].r,cycle[count].r);
+    assert.notDeepEqual(cycle[0].x,cycle[1].x);
+  }
+  assert.match(voice(0,27,40,2).r.paName,/^PA2X/);
+  const clean=voice(1,27,56).x;
+  for(const art of [1,3])assert.notDeepEqual(voice(2+art,27,56,art).x,clean);
+  for(const p of [33,34]){
+    const zones=[.4,.7,.92].map(v=>voice(1,p,35,0,v).r);
+    assert.equal(new Set(zones).size,3);
+  }
+  for(const p of s.presets)for(const r of p.regions){
+    if(r.paName && r.loopMode)assert(r.loopStart<r.loopEnd && r.loopEnd<r.samples.length);
+  }
+  console.log('Verified alternate takes, mutes, harmonics, bass layers and loops:',file);
+}
+function checkSongChanges(file) {
+  const bank = new Hydra();
+  bank.load(ByteBuffer.fromBuffer(new Uint8Array(fs.readFileSync(file))),true);
+  const s = new TinySoundFont(sr);
+  const switchTo = (...programs) => {
+    s.loadPresets(bank,new Set(programs),new Set(),false);
+    bank.pruneSamples();
+    return new Set(bank._sampleCache.values());
+  };
+  const guitar = switchTo(27);
+  const both = switchTo(27,33);
+  const bass = switchTo(33);
+  assert(guitar.size && bass.size && both.size > bass.size);
+  for(const sample of guitar) assert(both.has(sample) && !bass.has(sample));
+  for(const sample of bass) assert(both.has(sample));
+  const again = switchTo(27);
+  assert.equal(again.size,guitar.size);
+  assert.deepEqual([...again][0],[...guitar][0]);
+  console.log('Cached samples on song changes:',guitar.size,both.size,bass.size,again.size);
+}
 function checkExercise() {
-  const {AlphaSynthAudioExporter, AlphaSynthMidiFileHandler, MidiFile} = api.bankTest();
+  const {AlphaSynthAudioExporter, AlphaSynthMidiFileHandler, MidiFile, MidiFileWire} = api.bankTest();
   const settings = new api.Settings();
   const tabs = fs.readFileSync('public/js/modes/tabs.js','utf8');
   const tex = tabs.split('const DEMO = `')[1].split('`;')[0].replaceAll('\\\\','\\');
   const score = api.importer.ScoreLoader.loadAlphaTex(tex, settings);
+  // Score -> MIDI generator -> transferable worker buffer -> note-on.
+  const first=score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
+  for(const [prop,value,art] of [['isPalmMute',true,1],['isDead',true,2],['harmonicType',1,3]]){
+    const original=first[prop],file=new MidiFile();
+    first[prop]=value;
+    new api.midi.MidiFileGenerator(score,settings,new AlphaSynthMidiFileHandler(file)).generate();
+    const decoded=MidiFileWire.decode(MidiFileWire.encode(file));
+    assert(decoded.tracks.some(t=>t.events.some(e=>e.paArt===art)),prop+' lost in transit');
+    first[prop]=original;
+  }
   const midi = new MidiFile();
   new api.midi.MidiFileGenerator(score, settings, new AlphaSynthMidiFileHandler(midi)).generate();
   const exporter = new AlphaSynthAudioExporter({sampleRate:sr, masterVolume:1, metronomeVolume:0});
   exporter.loadMidiFile(midi);
-  exporter.loadSoundFont(new Uint8Array(fs.readFileSync(pairs[1][1])));
+  exporter.loadSoundFont(new Uint8Array(fs.readFileSync(pairs[0][1])));
   exporter.setup();
   const x=exporter.render(26000).samples;
   assert(x.length > sr*40 && x.every(Number.isFinite) && rms(x)>.001);
   console.log('Warm-up:',score.tracks.length,'tracks,',x.length/2/sr,'s, peak',x.reduce((a,b)=>Math.max(a,Math.abs(b)),0));
 }
 checkExercise();
+checkSongChanges(pairs[0][1]);
 const takes=pairs.map(([name,file])=>{
+  if(name==="standard") checkVoices(file,2);
   check(file);
   const x=demo(file);
   console.log(name,'rms',rms(x),'peak',x.reduce((a,b)=>Math.max(a,Math.abs(b)),0));

@@ -6,9 +6,12 @@ the noise loop and repacks the referenced samples. The source recordings
 listed below are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 - [Emilyguitar](https://github.com/sfzinstruments/karoryfer.emilyguitar) by Karoryfer Samples. Direct recordings with offline amp, speaker, damping and EQ processing.
-- [Spanish classical guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html) by Roberto for FreePats. Nylon guitar and the acoustic layer of the steel-string approximation.
+- [Spanish classical guitar](https://freepats.zenvoid.org/Guitar/acoustic-guitar.html) by Roberto for FreePats. Nylon guitar.
+- [Martin HD28](https://github.com/sfzinstruments/Discord-SFZ-GM-Bank/blob/7a9c478fe331f94f246d33332f0adedb25bbbe27/Discord%20GM/Melodic/026-Acoustic%20Guitar%20%28steel%29/_MartinGM2-loop-sw.sfz) by Jeff Learman. Fifteen steel-string acoustic guitar notes with velocity-dependent EQ.
 - [Bass Guitar YR](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html) by Andrea Biasior. Fingered and picked Yamaha RBX.
 - [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios and Karoryfer Samples, performed by Austin McMahon. Edited close and overhead recordings with added kick reinforcement.
+
+Bass and acoustic guitar dynamics are processed from a single take per sampled pitch. Electric guitars and drums use separate recordings for alternate hits. The electric dead-note recordings are from Emilyguitar. Palm muting and harmonics use envelope and filter processing.
 
 Original SONiVOX bank credits follow below.
 

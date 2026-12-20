@@ -365,6 +365,9 @@ internal sealed class MainForm : Form
                 case "songsterr":
                     _ = OpenSongsterrAsync(Str(m, "url"), Str(m, "q"));
                     break;
+                case "pitch":
+                    engine.SetPitchEnabled(Int(m, "on") != 0);
+                    break;
                 case "chroma":
                     engine.SetChromaEnabled(Int(m, "on") != 0);
                     break;

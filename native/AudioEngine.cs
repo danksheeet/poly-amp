@@ -41,6 +41,7 @@ internal sealed class AudioEngine : IDisposable
     private long lastProfile;
     private int lastBeatSeq;
     private bool chromaEnabled;
+    private bool pitchEnabled;
     private volatile bool faulted;
     private long acceptResetsAt = long.MaxValue;
 
@@ -183,7 +184,7 @@ internal sealed class AudioEngine : IDisposable
         chain.Prepare(sampleRate, bufferSize);
         synth.Prepare(sampleRate);
         ReloadImpulses(); // импульсы пересчитываются под частоту драйвера
-        analyzer = new Analyzer(sampleRate) { ChromaEnabled = chromaEnabled, Post = OnFrame, Extra = AppendMeters };
+        analyzer = new Analyzer(sampleRate) { PitchEnabled = pitchEnabled, ChromaEnabled = chromaEnabled, Post = OnFrame, Extra = AppendMeters };
         faulted = false; Fault = null;
         Warmup();
     }
@@ -393,6 +394,12 @@ internal sealed class AudioEngine : IDisposable
     {
         foreach (Block b in blocksById.Values)
             if (b.FileKind == "ir" && b.RequestedFile != null) LoadBlockFile(b, b.RequestedFile);
+    }
+
+    public void SetPitchEnabled(bool on)
+    {
+        pitchEnabled = on;
+        if (analyzer != null) analyzer.PitchEnabled = on;
     }
 
     public void SetChromaEnabled(bool on)

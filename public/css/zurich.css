@@ -111,7 +111,9 @@ html[data-view=play] body .rig {
 .tb-top,.tb-transport,.tb-tracks,.tb-lib,.tb-score,.tb-empty,.modal,.mix-pop,.mt-pop,.tb-pop,.pl .pb-browser,.pl .pb-channel { border-radius:0; box-shadow:none; }
 .tb-top,.tb-transport,.tb-tracks { background:var(--bg); border-color:var(--rule); }
 .tb-lib,.pl .pb-browser,.pl .pb-channel { background:transparent; border:0; }
-.tb-score { background:#171a1d; border-color:var(--rule); }
+.tb-score { background:#171a1d; border-color:var(--rule); contain:layout paint; }
+.tb-at .at-surface > div { contain:layout style; }
+.tb .trk-lvl i,.tb .mx-meter i { transition:none; transform:scaleY(0); }
 .tb-drop h3,.modal h2,.tb-song b,.pb-head b { color:var(--ink); font-family:var(--display); letter-spacing:-.04em; }
 .tb-transport .ib-play,.btn-primary,.seg button[aria-pressed=true] { background:var(--accent); color:#101214; }
 .tb-transport .ib-play:hover,.btn-primary:hover:not(:disabled) { color:var(--bg); background:#b0e6fc; }

@@ -33935,8 +33935,9 @@
 	* @public
 	*/
 	var NoteOnEvent = class extends NoteEvent {
-		constructor(track, tick, channel, noteKey, noteVelocity) {
+		constructor(track, tick, channel, noteKey, noteVelocity, art = 0) {
 			super(track, tick, 128, channel, noteKey, noteVelocity);
+			if (art) this.paArt = art; // Poly Amp patch
 		}
 		writeTo(s) {
 			s.writeByte(this.channel & 15 | 144);
@@ -34210,6 +34211,8 @@
 					data[i + 3] = note.channel;
 					data[i + 4] = note.noteKey;
 					data[i + 5] = note.noteVelocity;
+					// Poly Amp patch: unused seventh note word, internal playback only.
+					data[i + 6] = note.paArt || 0;
 					break;
 				case 176:
 					const cc = e;
@@ -34263,7 +34266,7 @@
 				case 88: return new TimeSignatureEvent(track, tick, data[i + 3], data[i + 4], data[i + 5], data[i + 6]);
 				case 241: return new AlphaTabRestEvent(track, tick, data[i + 3]);
 				case 242: return new AlphaTabMetronomeEvent(track, tick, data[i + 3], data[i + 4], data[i + 5]);
-				case 128: return new NoteOnEvent(track, tick, data[i + 3], data[i + 4], data[i + 5]);
+				case 128: return new NoteOnEvent(track, tick, data[i + 3], data[i + 4], data[i + 5], data[i + 6]); // Poly Amp patch
 				case 144: return new NoteOffEvent(track, tick, data[i + 3], data[i + 4], data[i + 5]);
 				case 176: return new ControlChangeEvent(track, tick, data[i + 3], data[i + 4], data[i + 5]);
 				case 192: return new ProgramChangeEvent(track, tick, data[i + 3], data[i + 4]);
@@ -37679,7 +37682,7 @@
 				case 88: return new TimeSignatureEvent(track, tick, JsonHelper.getValue(midiEvent, "numerator"), JsonHelper.getValue(midiEvent, "denominatorIndex"), JsonHelper.getValue(midiEvent, "midiClocksPerMetronomeClick"), JsonHelper.getValue(midiEvent, "thirdySecondNodesInQuarter"));
 				case 241: return new AlphaTabRestEvent(track, tick, JsonHelper.getValue(midiEvent, "channel"));
 				case 242: return new AlphaTabMetronomeEvent(track, tick, JsonHelper.getValue(midiEvent, "metronomeNumerator"), JsonHelper.getValue(midiEvent, "metronomeDurationInTicks"), JsonHelper.getValue(midiEvent, "metronomeDurationInMilliseconds"));
-				case 128: return new NoteOnEvent(track, tick, JsonHelper.getValue(midiEvent, "channel"), JsonHelper.getValue(midiEvent, "noteKey"), JsonHelper.getValue(midiEvent, "noteVelocity"));
+				case 128: return new NoteOnEvent(track, tick, JsonHelper.getValue(midiEvent, "channel"), JsonHelper.getValue(midiEvent, "noteKey"), JsonHelper.getValue(midiEvent, "noteVelocity"), JsonHelper.getValue(midiEvent, "paArt")); // Poly Amp patch
 				case 144: return new NoteOffEvent(track, tick, JsonHelper.getValue(midiEvent, "channel"), JsonHelper.getValue(midiEvent, "noteKey"), JsonHelper.getValue(midiEvent, "noteVelocity"));
 				case 176: return new ControlChangeEvent(track, tick, JsonHelper.getValue(midiEvent, "channel"), JsonHelper.getValue(midiEvent, "controller"), JsonHelper.getValue(midiEvent, "value"));
 				case 192: return new ProgramChangeEvent(track, tick, JsonHelper.getValue(midiEvent, "channel"), JsonHelper.getValue(midiEvent, "program"));
@@ -37744,6 +37747,7 @@
 					o.set("channel", midiEvent.channel);
 					o.set("noteKey", midiEvent.noteKey);
 					o.set("noteVelocity", midiEvent.noteVelocity);
+					if (midiEvent.paArt) o.set("paArt", midiEvent.paArt); // Poly Amp patch
 					break;
 				case 176:
 					o.set("channel", midiEvent.channel);
@@ -37903,6 +37907,8 @@
 	* a WebWorker based alphaSynth which uses the given player as output.
 	* @internal
 	*/
+	// Poly Amp patch: only URL downloads are owned by us. Never detach a caller's buffer.
+	const downloadedBanks = new WeakSet();
 	var AlphaSynthWebWorkerApi = class {
 		_synth;
 		_output;
@@ -38110,7 +38116,7 @@
 				cmd: "alphaSynth.loadSoundFontBytes",
 				data: Environment.prepareForPostMessage(data),
 				append
-			});
+			}, downloadedBanks.delete(data) ? [data.buffer] : []);
 		}
 		resetSoundFonts() {
 			this._synth.postMessage({ cmd: "alphaSynth.resetSoundFonts" });
@@ -42063,14 +42069,21 @@
 		sHdrs = [];
 		sampleData = /* @__PURE__ */ new Uint8Array(0);
 		_sampleCache = /* @__PURE__ */ new Map();
+		// Poly Amp patch: retain decoded samples shared with the next score.
+		_usedSamples = new Set();
+		pruneSamples() {
+			for (const key of this._sampleCache.keys()) if (!this._usedSamples.has(key)) this._sampleCache.delete(key);
+			this._usedSamples.clear();
+		}
 		_vorbis = new VorbisDecoder();
 		decodeSamples(startByte, endByte, decompressVorbis) {
 			const key = `${startByte}_${endByte}_${decompressVorbis}`;
+			this._usedSamples.add(key);
 			if (!this._sampleCache.has(key)) {
 				let samples;
 				if (decompressVorbis) samples = this._vorbis.decode(this.sampleData, startByte, endByte - startByte).samples;
 				else {
-					const sampleBytes = this.sampleData.slice(startByte, endByte);
+					const sampleBytes = this.sampleData.subarray(startByte, endByte); // Poly Amp: read-only PCM view
 					const dataView = new DataView(sampleBytes.buffer, sampleBytes.byteOffset, sampleBytes.length);
 					samples = new Float32Array(sampleBytes.length / 2);
 					for (let i = 0; i < samples.length; i++) samples[i] = dataView.getInt16(i * 2, true) / 32767;
@@ -42080,7 +42093,7 @@
 			}
 			return this._sampleCache.get(key);
 		}
-		load(readable) {
+		load(readable, owned = false) {
 			const chunkHead = new RiffChunk();
 			const chunkFastList = new RiffChunk();
 			if (!RiffChunk.load(null, chunkHead, readable) || chunkHead.id !== "sfbk") throw new FormatError("Soundfont is not a valid Soundfont2 file");
@@ -42118,6 +42131,12 @@
 				}
 				else if (chunkFastList.id === "sdta") while (RiffChunk.load(chunkFastList, chunk, readable)) switch (chunk.id) {
 					case "smpl":
+						// Poly Amp: the worker owns its input. Keep a view instead of copying the bank.
+						if (owned && readable instanceof ByteBuffer && chunk.size >= 0 && chunk.size <= readable.length - readable.position) {
+							this.sampleData = readable.getBuffer().subarray(readable.position, readable.position + chunk.size);
+							readable.skip(chunk.size);
+							break;
+						}
 						this.sampleData = new Uint8Array(chunk.size);
 						readable.read(this.sampleData, 0, chunk.size);
 						break;
@@ -43269,7 +43288,7 @@
 					break;
 				case 128:
 					const noteOn = e;
-					this.channelNoteOn(noteOn.channel, noteOn.noteKey, noteOn.noteVelocity / 127);
+					this.channelNoteOn(noteOn.channel, noteOn.noteKey, noteOn.noteVelocity / 127, noteOn.paArt); // Poly Amp patch
 					break;
 				case 144:
 					const noteOff = e;
@@ -43348,6 +43367,8 @@
 		_voices = [];
 		_channels = null;
 		_voicePlayIndex = 0;
+		// Poly Amp patch: independent take sequence for each channel, preset and key.
+		_paTakes = new Map();
 		get presetCount() {
 			return this.presets?.length ?? 0;
 		}
@@ -43369,6 +43390,7 @@
 		reset() {
 			for (const v of this._voices) if (v.playingPreset !== -1 && (v.ampEnv.segment < 6 || v.ampEnv.parameters.release !== 0)) v.endQuick(this.outSampleRate);
 			this._channels = null;
+			this._paTakes.clear(); // Poly Amp patch
 		}
 		/**
 		* Setup the parameters for the voice render methods
@@ -43387,7 +43409,7 @@
 		* @param key note value between 0 and 127 (60 being middle C)
 		* @param vel velocity as a float between 0.0 (equal to note off) and 1.0 (full)
 		*/
-		noteOn(presetIndex, key, vel) {
+		noteOn(presetIndex, key, vel, art = 0) { // Poly Amp patch
 			if (!this.presets) return;
 			const midiVelocity = vel * 127 | 0;
 			if (presetIndex < 0 || presetIndex >= this.presets.length) return;
@@ -43396,8 +43418,21 @@
 				return;
 			}
 			const voicePlayIndex = this._voicePlayIndex++;
-			for (const region of this.presets[presetIndex].regions) {
-				if (key < region.loKey || key > region.hiKey || midiVelocity < region.loVel || midiVelocity > region.hiVel) continue;
+			// Poly Amp patch: alternate whole regions, including their own loop points.
+			const preset = this.presets[presetIndex];
+			const dead = art === 2 && preset.paDead;
+			const velocity = dead ? 0 : midiVelocity;
+			for (let region of preset.regions) {
+				if (key < region.loKey || key > region.hiKey || velocity < region.loVel || velocity > region.hiVel) continue;
+				let variation = 0;
+				if (region.paTakes) {
+					const id = (presetIndex * 256 + (this._channels?.activeChannel ?? 0)) * 128 + key;
+					const turn = this._paTakes.get(id) || 0;
+					this._paTakes.set(id, turn + 1);
+					region = region.paTakes[turn % region.paTakes.length];
+					// Small deterministic changes in pick strength. Never shift the beat.
+					variation = ((turn * 5 + key) % 11 - 5) * .065;
+				}
 				let voice = null;
 				if (region.group !== 0) {
 					for (const v of this._voices) if (v.playingPreset === presetIndex && v.region.group === region.group) v.endQuick(this.outSampleRate);
@@ -43415,7 +43450,7 @@
 				voice.playingPreset = presetIndex;
 				voice.playingKey = key;
 				voice.playIndex = voicePlayIndex;
-				voice.noteGainDb = this.globalGainDb - region.attenuation - SynthHelper.gainToDecibels(1 / vel);
+				voice.noteGainDb = this.globalGainDb + variation - region.attenuation - SynthHelper.gainToDecibels(1 / vel);
 				if (this._channels) this._channels.setupVoice(this, voice);
 				else {
 					voice.calcPitchRatio(0, this.outSampleRate);
@@ -43434,6 +43469,19 @@
 				voice.lowPass.z2 = 0;
 				voice.lowPass.active = region.initialFilterFc <= 13500;
 				if (voice.lowPass.active) voice.lowPass.setup(SynthHelper.cents2Hertz(region.initialFilterFc) / this.outSampleRate);
+				// Poly Amp patch: per-voice damping, without changing the GM program or MIDI timing.
+				if (region.paString && (art === 1 || art === 3 || art === 2 && !dead)) {
+					const envelope = voice.ampEnv.parameters;
+					const harmonic = art === 3;
+					if (!harmonic) {
+						envelope.hold = 0;
+						envelope.decay = art === 2 ? .09 : .44;
+						envelope.release = art === 2 ? .018 : .045;
+					}
+					voice.lowPass.active = true;
+					const hz = harmonic ? 440 * Math.pow(2, (key - 69) / 12) * 2.5 : 1250 + vel * 750;
+					voice.lowPass.setup(Math.min(.43, hz / this.outSampleRate));
+				}
 				voice.modLfo.setup(region.delayModLFO, region.freqModLFO, this.outSampleRate);
 				voice.vibLfo.setup(region.delayVibLFO, region.freqVibLFO, this.outSampleRate);
 			}
@@ -43553,12 +43601,12 @@
 		* @param key note value between 0 and 127 (60 being middle C)
 		* @param vel velocity as a float between 0.0 (equal to note off) and 1.0 (full)
 		*/
-		channelNoteOn(channel, key, vel) {
+		channelNoteOn(channel, key, vel, art = 0) { // Poly Amp patch
 			if (!this._channels || channel > this._channels.channelList.length) return;
 			if (this._transpositionPitches.has(channel)) key += this._transpositionPitches.get(channel);
 			if (this._liveTranspositionPitches.has(channel)) key += this._liveTranspositionPitches.get(channel);
 			this._channels.activeChannel = channel;
-			this.noteOn(this._channels.channelList[channel].presetIndex, key, vel);
+			this.noteOn(this._channels.channelList[channel].presetIndex, key, vel, art);
 		}
 		/**
 		* Stop playing notes on a channel
@@ -44014,6 +44062,11 @@
 											zoneRegion.samples = /* @__PURE__ */ new Float32Array(0);
 										}
 										preset.regions[regionIndex] = new Region(zoneRegion);
+										// Poly Amp patch: private metadata in PA2 sample names.
+										if (shdr.sampleName.startsWith("PA2")) {
+											preset.regions[regionIndex].paName = shdr.sampleName;
+											preset.regions[regionIndex].paString = !isPercussion;
+										}
 										regionIndex++;
 										hadSampleId = true;
 									} else zoneRegion.operator(igen.genOper, igen.genAmount);
@@ -44024,6 +44077,24 @@
 						} else presetRegion.operator(pgen.genOper, pgen.genAmount);
 					}
 					if (pbag === hydra.pbags[phdr.presetBagNdx] && !hadGenInstrument) globalRegion = presetRegion;
+				}
+			}
+			// Poly Amp patch: keep untagged banks and layered instruments untouched.
+			this._paTakes.clear();
+			for (const preset of newPresets) {
+				const groups = new Map();
+				for (const r of preset.regions) {
+					if (!r?.paName) continue;
+					if (r.paName.startsWith("PA2X:")) preset.paDead = true;
+					if (!/^PA2R[0-9]:/.test(r.paName)) continue;
+					const id = r.loKey + "/" + r.hiKey + "/" + r.paName.slice(6);
+					const group = groups.get(id) || [];
+					group.push(r);
+					groups.set(id, group);
+				}
+				for (const group of groups.values()) {
+					if (group.length < 2) continue;
+					for (const r of group) r.paTakes = group;
 				}
 			}
 			if (!append || !this.presets) this.presets = newPresets;
@@ -44307,13 +44378,13 @@
 		* @internal
 		*/
 		loadedSoundFonts = [];
-		loadSoundFont(data, append) {
+		loadSoundFont(data, append, owned = false) {
 			this.pause();
 			const input = ByteBuffer.fromBuffer(data);
 			try {
 				Logger.debug("AlphaSynth", "Loading soundfont from bytes");
 				const soundFont = new Hydra();
-				soundFont.load(input);
+				soundFont.load(input, owned);
 				if (!append) this.loadedSoundFonts = [];
 				this.loadedSoundFonts.push(soundFont);
 				this.isSoundFontLoaded = true;
@@ -44333,6 +44404,7 @@
 				let append = false;
 				for (const soundFont of this.loadedSoundFonts) {
 					this.synthesizer.loadPresets(soundFont, programs, percussionKeys, append);
+					soundFont.pruneSamples(); // Poly Amp patch
 					append = true;
 				}
 				this.readyForPlayback.trigger();
@@ -46638,9 +46710,9 @@
 			tick += this.tickShift;
 			if (!this._smf1Mode) this._midiFile.addEvent(new AlphaTabMetronomeEvent(0, tick, counter, durationInTicks, 0));
 		}
-		addNote(track, start, length, key, velocity, channel) {
+		addNote(track, start, length, key, velocity, channel, art = 0) { // Poly Amp patch
 			start += this.tickShift;
-			this._midiFile.addEvent(new NoteOnEvent(track, start, channel, AlphaSynthMidiFileHandler._fixValue(key), AlphaSynthMidiFileHandler._fixValue(velocity)));
+			this._midiFile.addEvent(new NoteOnEvent(track, start, channel, AlphaSynthMidiFileHandler._fixValue(key), AlphaSynthMidiFileHandler._fixValue(velocity), art));
 			this._midiFile.addEvent(new NoteOffEvent(track, start + length, channel, AlphaSynthMidiFileHandler._fixValue(key), AlphaSynthMidiFileHandler._fixValue(velocity)));
 		}
 		static _fixValue(value) {
@@ -48275,7 +48347,7 @@
 			else if (note.beat.hasWhammyBar && note.index === 0) this._generateWhammy(note.beat, noteStart, noteDuration, channel, tempoOnBeatStart);
 			else if (note.slideInType !== 0 || note.slideOutType !== 0) this._generateSlide(note, noteStart, noteDuration, noteKey, channel, tempoOnBeatStart);
 			else if (note.vibrato !== 0 || note.isTieDestination && note.tieOrigin.vibrato !== 0) this._generateVibrato(note, noteStart, noteDuration, noteKey, channel);
-			if (!note.isTieDestination && (!note.slideOrigin || note.slideOrigin.slideOutType !== 2)) this._handler.addNote(track.index, noteStart, noteSoundDuration, noteKey, velocity, channel);
+			if (!note.isTieDestination && (!note.slideOrigin || note.slideOrigin.slideOutType !== 2)) this._handler.addNote(track.index, noteStart, noteSoundDuration, noteKey, velocity, channel, note.isDead ? 2 : note.isPalmMute ? 1 : note.harmonicType ? 3 : 0); // Poly Amp patch
 		}
 		/**
 		* For every note within the octave, the number of keys to go up when playing ornaments.
@@ -50460,7 +50532,7 @@
 			this._renderer = new ScoreRendererWrapper();
 			if (this.settings.core.useWorkers && this.uiFacade.areWorkersSupported && Environment.getRenderEngineFactory(this.settings.core.engine).supportsWorkers) this._renderer.instance = this.uiFacade.createWorkerRenderer();
 			else this._renderer.instance = new ScoreRenderer(this.settings);
-			this.container.resize.on(this.uiFacade.throttle(() => {
+			this._offContainerResize = this.container.resize.on(this.uiFacade.throttle(() => {
 				if (this._isDestroyed) return;
 				if (this.container.width !== this._renderer.width) this.triggerResize();
 			}, uiFacade.resizeThrottle));
@@ -50555,6 +50627,10 @@
 		*/
 		destroy() {
 			this._isDestroyed = true;
+			// Poly Amp patch: the scroll element outlives individual tab sessions.
+			this._offContainerResize?.();
+			this._defaultScrollHandler?.[Symbol.dispose]();
+			this._defaultScrollHandler = void 0;
 			this._player.destroy();
 			this.uiFacade.destroy();
 			this._renderer.destroy();
@@ -54212,6 +54288,7 @@
 			request.responseType = "arraybuffer";
 			request.onload = (_) => {
 				const buffer = new Uint8Array(request.response);
+				downloadedBanks.add(buffer); // Poly Amp patch
 				this.loadSoundFont(buffer, append);
 			};
 			request.onerror = (e) => {
@@ -55027,7 +55104,7 @@
 					this._player.playOneTimeMidiFile(AlphaSynthWebWorker._readMidi(data.midi));
 					break;
 				case "alphaSynth.loadSoundFontBytes":
-					this._player.loadSoundFont(data.data, data.append);
+					this._player.loadSoundFont(data.data, data.append, true); // Poly Amp: private worker copy
 					break;
 				case "alphaSynth.resetSoundFonts":
 					this._player.resetSoundFonts();

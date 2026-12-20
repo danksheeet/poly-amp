@@ -105,6 +105,7 @@ export function createTuner(root, { engine }) {
 
   return {
     setActive(on) {
+      engine.setPitchEnabled(on);
       if (on && !off) off = engine.on('frame', onFrame);
       if (!on && off) {
         off();

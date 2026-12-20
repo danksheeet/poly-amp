@@ -17,7 +17,7 @@ assets, in `public/vendor/alphatab`. In the app folder, the license texts, `LICE
 | [alphaTab](https://github.com/CoderLine/alphaTab) 1.9.0 — CoderLine | Guitar Pro / MusicXML reading, tab rendering, MIDI synth | MPL 2.0 | `public/vendor/alphatab/LICENSE-alphaTab-MPL-2.0.txt` |
 | [Bravura](https://github.com/steinbergmedia/bravura) — Steinberg | music notation font used by alphaTab | SIL Open Font License 1.1 | `public/vendor/alphatab/font/Bravura-OFL.txt` |
 | Sonivox EAS sound bank — Sonic Network, Inc. | Source bank and modified Poly Amp GM bank | Apache 2.0 | `public/vendor/alphatab/soundfont/LICENSE-sonivox-Apache-2.0.txt` |
-| Emilyguitar, Spanish classical guitar, Bass Guitar YR and Virtuosity Drums | Edited recordings for the Poly Amp GM bank | CC0 1.0 | [Credits and sources](public/vendor/alphatab/soundfont/README.md) |
+| Emilyguitar, Spanish classical guitar, Martin HD28, Bass Guitar YR and Virtuosity Drums | Edited recordings for the Poly Amp GM bank | CC0 1.0 | [Credits and sources](public/vendor/alphatab/soundfont/README.md) |
 
 ## Modified files
 

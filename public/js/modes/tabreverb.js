@@ -49,6 +49,9 @@ function build(ctx) {
   apply(g, true);
   // устройство вывода отказало (Chromium сообщает об этом событием error, где оно есть) — открываем его заново
   ctx.addEventListener?.('error', scheduleTabAudioReopen);
+  ctx.addEventListener('statechange', () => {
+    if (ctx.state === 'closed') graphs.delete(ctx);
+  });
   return g;
 }
 

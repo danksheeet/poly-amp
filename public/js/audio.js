@@ -266,11 +266,12 @@ class Engine {
     }
     const hf = Math.sqrt(h / hop);
 
-    this.frame = this.tracker.feed(rms, hf, () => this.detector.detect(x));
+    this.frame = this.tracker.feed(rms, hf, () => this.pitchEnabled ? this.detector.detect(x) : null);
     this.emit('frame', this.frame);
   }
 
   /** В вебе спектр считает AnalyserNode сам — включать нечего. */
+  setPitchEnabled(on) { this.pitchEnabled = on; }
   setChromaEnabled() {}
 
   // Цепочка блоков звучит только в приложении; в браузере её можно собрать и покрутить ручки вхолостую.

@@ -149,6 +149,25 @@ internal static class Tests
         // --- высота ноты ---
         using (var an = new Analyzer(fs, background: false))
         {
+            // The input trigger must see the same signal with the tuner closed.
+            an.Write(riff);
+            var full = an.AnalyzeNow();
+            an.PitchEnabled = false;
+            var meters = an.AnalyzeNow();
+            bool same = !meters.HasPitch && meters.Rms == full.Rms && meters.Hf == full.Hf;
+            ok &= same;
+            log.AppendLine($"meters without tuner: {(same ? "OK" : "FAIL")}");
+            foreach (bool pitch in new[] { false, true })
+            {
+                an.PitchEnabled = pitch;
+                var timer = Stopwatch.StartNew();
+                for (int i = 0; i < 400; i++)
+                {
+                    an.Write(riff.AsSpan(i % 120 * 1200, 1200));
+                    an.AnalyzeNow();
+                }
+                log.AppendLine(string.Create(Inv, $"analysis tuner={pitch}: {timer.Elapsed.TotalMilliseconds:0.00} ms per 10 s"));
+            }
             int miss = 0; double worst = 0;
             for (int m = 40; m <= 84; m++)
             {

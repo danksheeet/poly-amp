@@ -1,6 +1,8 @@
 // Анализ входа в отдельном потоке: высота ноты (YIN), спектр для аккордов, уровни.
 // Аудиопоток только складывает сэмплы в кольцевой буфер и будит анализатор.
 using System.Globalization;
+using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Lad;
@@ -37,8 +39,24 @@ internal sealed class Yin
         for (int t = 1; t <= tauMax; t++)
         {
             ReadOnlySpan<float> b = x.Slice(off + t, w);
+            // YIN compares the same window at hundreds of offsets per frame.
+            // Vector views handle unaligned offsets without allocating copies.
+            int j = 0;
             float s = 0;
-            for (int j = 0; j < a.Length; j++)
+            if (Vector.IsHardwareAccelerated)
+            {
+                var left = MemoryMarshal.Cast<float, Vector<float>>(a);
+                var right = MemoryMarshal.Cast<float, Vector<float>>(b);
+                var sum = Vector<float>.Zero;
+                for (int k = 0; k < left.Length; k++)
+                {
+                    var delta = left[k] - right[k];
+                    sum += delta * delta;
+                }
+                s = Vector.Sum(sum);
+                j = left.Length * Vector<float>.Count;
+            }
+            for (; j < a.Length; j++)
             {
                 float v = a[j] - b[j];
                 s += v * v;
@@ -206,6 +224,7 @@ internal sealed class Analyzer : IDisposable
     private volatile bool running = true;
 
     public volatile bool ChromaEnabled;
+    public volatile bool PitchEnabled = true;
     /// <summary>Вызывается из потока анализа с готовым JSON кадра.</summary>
     public Action<string>? Post;
     /// <summary>Дополнительные поля кадра (уровни, загрузка) — их дописывает движок.</summary>
@@ -252,7 +271,12 @@ internal sealed class Analyzer : IDisposable
     public AnalysisFrame AnalyzeNow()
     {
         long w = Volatile.Read(ref written);
-        for (int i = 0; i < Work; i++) work[i] = ring[(int)((w - Work + i) & Mask)];
+        bool pitch = PitchEnabled, spectrum = ChromaEnabled;
+        int count = spectrum ? Work : pitch ? 4096 : Math.Max(1024, hfLen + 1);
+        int start = (int)((w - count) & Mask);
+        int first = Math.Min(count, RingSize - start);
+        ring.AsSpan(start, first).CopyTo(work.AsSpan(Work - count));
+        if (first < count) ring.AsSpan(0, count - first).CopyTo(work.AsSpan(Work - count + first));
         ReadOnlySpan<float> x = work;
 
         var f = new AnalysisFrame();
@@ -263,11 +287,11 @@ internal sealed class Analyzer : IDisposable
         for (int i = Work - hfLen; i < Work; i++) { float dv = x[i] - x[i - 1]; h += dv * dv; }
         f.Hf = (float)Math.Sqrt(h / hfLen);
 
-        if (f.Rms > 0.0015f && yin.Detect(x.Slice(Work - 4096), out float freq, out float clarity))
+        if (pitch && f.Rms > 0.0015f && yin.Detect(x.Slice(Work - 4096), out float freq, out float clarity))
         {
             f.HasPitch = true; f.Freq = freq; f.Clarity = clarity;
         }
-        if (ChromaEnabled) { chroma.Analyze(x); f.HasChroma = true; }
+        if (spectrum) { chroma.Analyze(x); f.HasChroma = true; }
         return f;
     }
 

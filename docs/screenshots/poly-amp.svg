@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 208" width="1200" height="208" role="img" aria-labelledby="title">
+  <title id="title">Poly Amp</title>
+  <rect width="1200" height="208" fill="#101214"/>
+  <g transform="translate(315 44)">
+    <path transform="translate(0 17) scale(2.55)" fill="#94daf8" d="M0 30 13 2h8L8 30zm11 0L24 2h8L19 30zm11 0L35 2h8L30 30z"/>
+    <text x="132" y="96" fill="#f3f3ef" font-family="Helvetica,Arial,sans-serif" font-weight="700" font-size="110" letter-spacing="-7">Poly Amp</text>
+  </g>
+</svg>

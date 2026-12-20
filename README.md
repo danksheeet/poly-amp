@@ -1,28 +1,36 @@
-# Poly Amp
+![Poly Amp](docs/screenshots/poly-amp.svg)
 
-**Play guitar through your own effects chain while a Guitar Pro tab plays the rest of the band.** Poly Amp is a free, open-source Windows app with an amp simulator and a tab player that listens to you play.
+**Poly Amp is a free, open-source guitar amp and tab player for Windows.** Open a Guitar Pro file, mute the guitar track and play along with the rest of the band. Plug your guitar into an audio interface to hear it through the built-in amp and effects.
 
-[![Download for Windows x64](https://img.shields.io/badge/Download-Windows%20x64-94daf8?style=for-the-badge&labelColor=191c1e)](https://github.com/danksheeet/poly-amp/releases/latest/download/PolyAmp-win-x64.zip)
-[![Build](https://github.com/danksheeet/poly-amp/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/danksheeet/poly-amp/actions/workflows/build.yml)
-[![License](https://img.shields.io/badge/License-MIT-94daf8)](LICENSE)
+Just want to try it? Open **Tabs → Example exercise** and press **Space**. You can listen and follow the notes without plugging anything in.
 
-![The Sound view with the effects browser, guitar chain and Poly Amp controls](docs/screenshots/play.png)
+**[Download for Windows 10 / 11 x64](https://github.com/danksheeet/poly-amp/releases/latest/download/PolyAmp-win-x64.zip)** · [Quick start](#get-started) · [Audio setup](#audio-setup-and-troubleshooting) · [Shortcuts](#keyboard-shortcuts) · [Build from source](#building-from-source)
 
-[Get started](#get-started) · [Sound](#sound-and-effects) · [Tabs](#tabs) · [Shortcuts](#keyboard-shortcuts) · [Build from source](#building-from-source)
+## Dial in your guitar sound
+
+![Sound view with the effects browser, guitar chain and six amp controls](docs/screenshots/play.png)
+
+Start with the built-in amp or use your own VST3 plugins, Neural Amp Modeler captures and cabinet impulse responses. Click a block in the chain to edit it. Press **B** to compare your tone with the dry guitar.
+
+![Switching amp channels, raising gain and selecting effects in the signal chain](docs/screenshots/sound.gif)
+
+## Practise a song one section at a time
+
+![Guitar and bass tracks in the built-in warm-up exercise](docs/screenshots/tabs.png)
+
+Pick a track, drag across the bars you want to practise and press **L** to loop them. Slow the song down with **−**. Press **F** to see where the notes land on the fretboard.
+
+![The playback cursor follows the guitar part as notes light up on the fretboard](docs/screenshots/practice.gif)
 
 ## Get started
 
-1. On **Windows 10 or 11 x64**, [download the latest ZIP](https://github.com/danksheeet/poly-amp/releases/latest), extract the whole folder and run **PolyAmp.exe**. Keep `lib`, `ui` and `licenses` beside the executable. Releases are unsigned until code signing is approved: if Windows stops the app, see [Windows won't start the app](#audio-setup-and-troubleshooting). The app uses the Microsoft Edge WebView2 Runtime.
-2. **Try it without a guitar.** Open **Tabs → Example exercise** and press **Space** to hear the built-in warm-up. You can also open a Guitar Pro or MusicXML file.
-3. **Plug in a guitar.** Install your audio interface's ASIO driver, connect the guitar to its instrument input and turn on **Inst / Hi-Z**. Turn off **Direct Monitor** to hear just the processed sound. Plug headphones or speakers into the interface.
-4. Press **Ctrl+,** to choose the driver and input if Poly Amp hasn't connected automatically. Select **Sound** and try the starter chain. Use **T** to tune up.
-5. Set your interface as the Windows default output if you want to hear the tab and guitar through the same headphones. Tab playback uses Windows audio. Your guitar and the standalone metronome use the driver selected in Audio settings.
+1. [Download the ZIP](https://github.com/danksheeet/poly-amp/releases/latest), extract the entire folder and run **PolyAmp.exe**. Keep the folders beside the executable. [Help if Windows blocks startup](#audio-setup-and-troubleshooting).
+2. **Choose a song.** Drag a Guitar Pro or MusicXML file into **Tabs**, or try the example exercise. Click **M** on the track you want to play yourself. Local files and the exercise work offline without an account.
+3. **Plug in your guitar.** Install your interface’s ASIO driver. Connect the guitar to an instrument input, enable **Inst / Hi-Z** and plug your headphones into the interface. Turn off **Direct Monitor** if you hear a second, dry guitar.
+4. Press **Ctrl+,** to choose your driver and input. Open **Sound**, press **T** to tune up, then try the **Clean**, **Crunch** and **Lead** channels.
+5. **Hear both parts in the same headphones.** Select your interface as the default Windows output. Tabs uses Windows audio. Your guitar and the standalone metronome use the output you chose in Poly Amp.
 
-To play alongside Spotify or another app, press **Ctrl+,** and select **WASAPI Shared**. It uses the Windows default output and may have more latency than ASIO. For guitar, set your interface as the default Windows input, use headphones to avoid feedback and choose the input channel your guitar is plugged into (on many interfaces, including the Focusrite Scarlett Solo, the instrument input is **Channel 2**). Shared input starts off each session. For a dedicated ASIO interface, Poly Amp remembers the channels, sample rate and startup preference separately for each driver.
-
-Realtek ASIO can interrupt playback in other apps. Poly Amp leaves it disconnected at startup by default. Press **Ctrl+,** and click **Connect** when you want to play. Enable **Connect on startup** to connect automatically next time.
-
-You can play local files without an account. Songsterr and TONE3000 have their own sign-in requirements. If your interface has no dedicated ASIO driver, you can try [FlexASIO](https://github.com/dechamps/FlexASIO) or [ASIO4ALL](https://asio4all.org/).
+[Sound and effects](#sound-and-effects) · [Opening and playing tabs](#tabs) · [Troubleshooting](#audio-setup-and-troubleshooting)
 
 ## Sound and effects
 
@@ -51,7 +59,7 @@ The **Songsterr** link opens the site. With a library folder selected, use Songs
 
 Select a track to follow its part. On its tile, click **S** to solo it (**Ctrl+click** adds another track) or **M** to mute it, for example to play that part yourself. Open **Mixer** for individual volume, mute and solo controls. Slow a passage to 25%, select bars to loop and enable a count-in when you need a lead-in.
 
-*Screenshots use the bundled warm-up and illustrative audio readings. Your device, latency and effect load will vary.*
+Switch to **Sound** to pause the song. After three minutes there, Poly Amp releases the tab player and sound bank from memory. When you return to **Tabs**, your song, selected track, playback position and loop are restored. Press **Space** when you’re ready to continue.
 
 ## Keyboard shortcuts
 
@@ -78,6 +86,12 @@ window, and tones download to `Documents\Poly Amp\Tones`. Choosing tones from th
 their creators and carry the licenses they chose. Powered by TONE3000.
 
 ## Audio setup and troubleshooting
+
+To play alongside Spotify or another app, press **Ctrl+,** and select **WASAPI Shared**. It uses the Windows default output and may have more latency than ASIO. For guitar, set your interface as the default Windows input, use headphones to avoid feedback and choose the input channel your guitar is plugged into (on many interfaces, including the Focusrite Scarlett Solo, the instrument input is **Channel 2**). Shared input starts off each session. For a dedicated ASIO interface, Poly Amp remembers the channels, sample rate and startup preference separately for each driver.
+
+Realtek ASIO can interrupt playback in other apps. Poly Amp leaves it disconnected at startup by default. Press **Ctrl+,** and click **Connect** when you want to play. Enable **Connect on startup** to connect automatically next time.
+
+You can play local files without an account. Songsterr and TONE3000 have their own sign-in requirements. If your interface has no dedicated ASIO driver, you can try [FlexASIO](https://github.com/dechamps/FlexASIO) or [ASIO4ALL](https://asio4all.org/).
 
 - **The driver won't open**: another program (a DAW, a browser tab) may be holding the interface; close it.
   Some drivers allow only one app at a time.
@@ -202,18 +216,18 @@ those services receive your requests under their own privacy policies:
 
 ## SoundFont
 
-Tabs use the bundled 20.8 MB Poly Amp GM bank. It combines recorded guitars, fingered and picked bass, and an acoustic drum kit with the remaining SONiVOX instruments. The app needs no extra downloads. See the [recording credits](public/vendor/alphatab/soundfont/README.md).
+**Standard** (46 MB) comes with Poly Amp and works offline. It includes nylon and steel-string acoustic guitars, two alternating electric guitar takes per dynamic layer, fingered and picked bass, and two takes per drum layer. Other instruments use SONiVOX. See the [recording credits](public/vendor/alphatab/soundfont/README.md).
 
-To regenerate the sound banks, use Python with NumPy and SoundFile, curl, and a tar implementation supporting 7z (Windows bsdtar). From the repository root run the following commands.
+To regenerate the sound bank, use Python with NumPy and SoundFile, curl, and a tar implementation supporting 7z (Windows bsdtar). From the repository root run the following commands.
 
 ```sh
 python tools/soundfont/fetch.py
 python tools/soundfont/build.py
-python tools/soundfont/build.py --compact
 node tools/soundfont/preview.cjs
+node --expose-gc tools/soundfont/preview.cjs --bench
 ```
 
-The last command tests alphaTab playback and renders the same riff at matched RMS levels. The compact bank and comparison WAVs go to `native/bin/previews`. Only the full bank ships with the app.
+The preview script tests playback, MIDI articulation transfer, sample alternation and loop bounds. It renders the same riff at matched RMS levels for each available bank. For a comparison with a previous version, save its SF2 as `native/bin/previews/original.sf2` first. The last command benchmarks setup from memory and offline rendering after one warm-up run. Buffer counts include allocations awaiting garbage collection.
 
 ## License
 

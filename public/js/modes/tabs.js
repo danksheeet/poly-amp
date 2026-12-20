@@ -8,6 +8,7 @@ import { setTabReverb } from './tabreverb.js';
 const VENDOR = 'vendor/alphatab/';
 const ACCEPT = '.gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.mxl,.xml';
 const MAX_RECENT = 12;
+const UNLOAD_MS = 3 * 60 * 1000;
 const SPEEDS = [25, 50, 60, 75, 90, 100, 110, 125];
 const ZOOMS = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6];
 const FRETS = 24;
@@ -54,7 +55,10 @@ function openDb() {
   return new Promise((resolve, reject) => {
     const r = indexedDB.open('polyamp-tabs', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'name' });
-    r.onsuccess = () => resolve(r.result);
+    r.onsuccess = () => {
+      r.result.onversionchange = () => r.result.close();
+      resolve(r.result);
+    };
     r.onerror = () => reject(r.error);
   });
 }
@@ -62,8 +66,17 @@ async function dbAll() {
   try {
     const db = await openDb();
     return await new Promise((resolve) => {
-      const req = db.transaction('files').objectStore('files').getAll();
-      req.onsuccess = () => resolve(req.result.sort((a, b) => b.opened - a.opened));
+      // Keep only metadata in JS, never all 12 Guitar Pro files at once.
+      const req = db.transaction('files').objectStore('files').openCursor();
+      db.close();
+      const list = [];
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return resolve(list.sort((a, b) => b.opened - a.opened));
+        const { name, opened } = cursor.value;
+        list.push({ name, opened });
+        cursor.continue();
+      };
       req.onerror = () => resolve([]);
     });
   } catch {
@@ -76,6 +89,7 @@ async function dbPut(name, data) {
     const all = await dbAll();
     const tx = db.transaction('files', 'readwrite');
     const st = tx.objectStore('files');
+    db.close();
     st.put({ name, data, opened: Date.now() });
     for (const old of all.filter((x) => x.name !== name).slice(MAX_RECENT - 1)) st.delete(old.name);
     await new Promise((r) => (tx.oncomplete = tx.onerror = r));
@@ -86,11 +100,20 @@ async function dbDelete(name) {
     const db = await openDb();
     const tx = db.transaction('files', 'readwrite');
     tx.objectStore('files').delete(name);
+    db.close();
     await new Promise((r) => (tx.oncomplete = tx.onerror = r));
   } catch {}
 }
 async function dbGet(name) {
-  return (await dbAll()).find((x) => x.name === name) || null;
+  try {
+    const db = await openDb();
+    const req = db.transaction('files').objectStore('files').get(name);
+    db.close();
+    return await new Promise(resolve => {
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch { return null; }
 }
 
 function el(tag, cls, text) {
@@ -232,6 +255,17 @@ export function createTabs(root, { engine, store, chain }) {
   let ready = false; // звук загружен, можно играть
   let playing = false;
   let active = false;
+  let unloadTimer, suspended, restoring, source, pendingSource;
+  let scrollTop = 0;
+  // A restored viewport may be several systems away from the paused cursor.
+  // Ignore automatic scrolling from late layout passes until the user interacts.
+  let keepViewport = false;
+  const releaseViewport = () => { keepViewport = false; };
+  root.addEventListener('pointerdown', releaseViewport, true);
+  document.addEventListener('keydown', releaseViewport, true);
+  ref.scroll.addEventListener('scroll', () => {
+    if (active && !restoring) scrollTop = ref.scroll.scrollTop;
+  });
   let endTime = 0;
   let mix = { vol: {}, mute: {}, solo: {} }; // по номеру дорожки
   const unmutedForSolo = new Set(); // дорожки, с которых быстрое соло сняло mute (вернём, когда соло снимут)
@@ -328,8 +362,7 @@ export function createTabs(root, { engine, store, chain }) {
       a.updateSettings();
     };
     api = new AT.AlphaTabApi(ref.at, {
-      // includeNoteBounds: границы каждой ноты — по ним подсвечиваются попадания и промахи
-      core: { fontDirectory: base + 'font/', scriptFile: base + 'alphaTab.js', includeNoteBounds: true },
+      core: { fontDirectory: base + 'font/', scriptFile: base + 'alphaTab.js', includeNoteBounds: false },
       display: {
         staveProfile: profileValue(),
         scale: opts.zoom,
@@ -362,8 +395,10 @@ export function createTabs(root, { engine, store, chain }) {
     // alphaTab сам прибавляет к прокрутке высоту всего, что над нотами (заголовок тоже), поэтому
     // вычитать её из scrollOffsetY нельзя — так заголовок уезжал наполовину или целиком.
     const ui = api.uiFacade;
+    const session = api;
     const scrollToY = ui.scrollToY.bind(ui);
     ui.scrollToY = (el, y, speed) => {
+      if (session !== api || keepViewport) return;
       const first = api.boundsLookup?.staffSystems?.[0];
       if (first && el?.element === ref.scroll) {
         const top = ui.getOffset(el, api.container).y + first.realBounds.y + api.settings.player.scrollOffsetY;
@@ -373,21 +408,45 @@ export function createTabs(root, { engine, store, chain }) {
     };
     setLoading(false);
     api.scoreLoaded.on(onScore);
-    api.renderFinished.on(() => setLoading(false));
+    let rendered = false;
+    function restorePosition() {
+      if (!restoring || !rendered || !ready || !score || api !== session) return;
+      const { range, time, top } = restoring;
+      restoring = null;
+      keepViewport = true;
+      ui.stopScrolling(ui.getScrollContainer());
+      if (range) api.playbackRange = range;
+      // Avoid accumulating rounding errors from tick -> time -> tick on every restore.
+      api.timePosition = time;
+      ref.scroll.scrollTop = scrollTop = top;
+    }
+    api.postRenderFinished.on(() => {
+      if (api !== session) return;
+      rendered = true;
+      setLoading(false);
+      restorePosition();
+    });
     api.playerReady.on(() => {
+      if (api !== session) return;
       ready = true;
       applyPlayer();
       applyMix();
+      restorePosition();
       syncTransport();
     });
     api.playerStateChanged.on((e) => {
+      if (api !== session) return;
       playing = e.state === 1;
-      if (playing) cancelArm();
+      if (playing) {
+        releaseViewport();
+        cancelArm();
+      }
       syncTransport();
     });
     // позиция приходит десятки раз в секунду — страницу трогаем, только когда цифра или полоса правда изменились
     let shown = { time: '', total: '', bar: '' };
     api.playerPositionChanged.on((e) => {
+      if (api !== session) return;
       endTime = e.endTime;
       const time = clock(e.currentTime);
       const total = clock(e.endTime);
@@ -405,6 +464,9 @@ export function createTabs(root, { engine, store, chain }) {
       applyMix();
     });
     api.error.on((e) => {
+      if (api !== session) return;
+      if (!score) ref.empty.hidden = false;
+      restoring = pendingSource = null;
       setLoading(false);
       showError(friendlyError(e?.message || String(e)));
     });
@@ -458,39 +520,43 @@ export function createTabs(root, { engine, store, chain }) {
   // На каждую ноту дорожки — вспышка по её громкости, дальше плавно гаснет (половина за 320 мс):
   // в быстром риффе полоска держится, а не мигает на каждой ноте.
   // Заглушённые и выключенные соло дорожки вспыхивают серым: играют, но не слышны.
-  let levels = []; // по номеру дорожки, 0..1
-  let meterRaf = 0;
-  let meterT = 0;
-  let meterDrawn = 0; // когда индикаторы рисовались в последний раз
+  // Animate the actual bars on the compositor. The cursor keeps the display's
+  // native refresh rate without polling every chip on every animation frame.
+  const levels = new Map();
   const audible = (i) => !mix.mute[i] && (!Object.values(mix.solo).some(Boolean) || !!mix.solo[i]);
-  function onNotesPlayed(e) {
-    for (const ev of e.events) {
-      if (ev.type !== 128) continue; // NoteOn
-      levels[ev.track] = Math.max(levels[ev.track] || 0, 0.35 + 0.65 * ((ev.noteVelocity || 0) / 127));
-    }
-    if (!meterRaf) meterRaf = requestAnimationFrame(drawMeters);
+  const currentLevel = (i, now) => {
+    const hit = levels.get(i);
+    return hit ? hit.level * 2 ** ((hit.time - now) / 320) : 0;
+  };
+  function pulse(node, level, previous = 0) {
+    if (!node || level < .02) return;
+    const bar = node.querySelector('.trk-lvl i, .mx-meter i');
+    bar.getAnimations().forEach(a => a.cancel());
+    const frames = [previous, level, level / 2, level / 4, level / 8, level / 16, 0];
+    bar.animate(frames.map((v, i) => ({
+      transform: 'scaleY(' + v + ')',
+      offset: i ? (50 + (i - 1) * 320) / 1650 : 0,
+    })), 1650);
+    node.style.setProperty('--lvl', level.toFixed(2));
+    clearTimeout(node.fade);
+    node.fade = setTimeout(() => node.style.removeProperty('--lvl'), 320);
   }
-  function drawMeters(t) {
-    const k = Math.pow(0.5, (meterT ? Math.min(100, t - meterT) : 16) / 320);
-    meterT = t;
-    let any = false;
-    for (let i = 0; i < levels.length; i++) {
-      if (!levels[i]) continue;
-      levels[i] = levels[i] < 0.02 ? 0 : levels[i] * k;
-      any ||= levels[i] > 0;
+  function onNotesPlayed(e) {
+    if (!active) return;
+    const hits = new Map();
+    for (const ev of e.events) {
+      if (ev.type !== 128) continue;
+      const strength = .35 + .65 * ((ev.noteVelocity || 0) / 127);
+      hits.set(ev.track, Math.max(hits.get(ev.track) || 0, strength));
     }
-    // всё, что показывает уровень дорожки: строки микшера и кнопки в строке дорожек.
-    // Рисуем не чаще 30 раз в секунду: на мониторе 240 Гц перерисовка на каждом кадре заметно грузила систему.
-    if (!any || t - meterDrawn >= 33) {
-      meterDrawn = t;
-      for (const n of root.querySelectorAll('[data-meter]')) {
-        const i = +n.dataset.meter;
-        n.style.setProperty('--lvl', (levels[i] || 0).toFixed(2));
-        n.classList.toggle('is-silent', !audible(i));
-      }
+    const now = performance.now();
+    for (const [i, strength] of hits) {
+      const previous = currentLevel(i, now);
+      const level = Math.max(previous, strength);
+      levels.set(i, { level, time: now });
+      pulse(ref.trkList.children[i], level, previous);
+      if (popFor === ref.mixBtn) pulse(ref.pop.querySelector('[data-meter="' + i + '"]'), level, previous);
     }
-    meterRaf = any ? requestAnimationFrame(drawMeters) : 0;
-    if (!any) meterT = 0;
   }
 
   function applyMix() {
@@ -588,7 +654,6 @@ export function createTabs(root, { engine, store, chain }) {
       // плитка из двух кнопок: слева — показать дорожку, справа — быстрое соло
       const chip = el('div', 'trk' + (t === track ? ' is-active' : ''));
       chip.dataset.meter = i;
-      chip.style.setProperty('--lvl', (levels[i] || 0).toFixed(2));
       chip.classList.toggle('is-muted', !!mix.mute[i]);
       chip.classList.toggle('is-silent', !audible(i));
       chip.classList.toggle('is-solo', !!mix.solo[i]);
@@ -619,6 +684,7 @@ export function createTabs(root, { engine, store, chain }) {
     const focused = document.activeElement;
     const index = focused.closest('.trk')?.dataset.meter;
     ref.trkList.replaceChildren(...chips);
+    chips.forEach((chip,i) => pulse(chip, currentLevel(i, performance.now())));
     // у одной дорожки микшер повторял бы Tab volume и кнопку M на плитке
     ref.mixBtn.hidden = score.tracks.length < 2;
     if (index != null) chips[index]?.querySelector(focused.matches('.trk-btn') ? '.' + focused.classList[1] : '.trk-main')?.focus({preventScroll:true});
@@ -643,7 +709,6 @@ export function createTabs(root, { engine, store, chain }) {
       const inst = instrument(t);
       const row = el('div', 'mx-row' + (t === track ? ' is-active' : ''));
       row.dataset.meter = i;
-      row.style.setProperty('--lvl', (levels[i] || 0).toFixed(3));
       const lvl = el('span', 'mx-meter');
       lvl.append(el('i'));
       lvl.title = 'Lights up while this track plays (grey — playing but muted)';
@@ -712,6 +777,7 @@ export function createTabs(root, { engine, store, chain }) {
       });
       row.append(lvl, pick, solo, mute, vol, val);
       box.append(row);
+      pulse(row, currentLevel(i, performance.now()));
     });
     box.append(status);
     syncMixer();
@@ -720,7 +786,7 @@ export function createTabs(root, { engine, store, chain }) {
   // ---------- открытие ----------
   // Only the most recent selection may finish an asynchronous read.
   let openRequest = 0;
-  async function openBytes(request, name, data, key = null, title = null) {
+  async function openBytes(request, name, data, key = null, title = null, resume = null) {
     if (request !== openRequest) return;
     showError(null);
     await ensureApi();
@@ -730,13 +796,16 @@ export function createTabs(root, { engine, store, chain }) {
     fileKey = key;
     fileTitle = title || name.replace(/\.[^.]+$/, '');
     library.setCurrent(key?.startsWith('lib:') ? key.slice(4) : null);
+    restoring = resume;
+    pendingSource = resume?.source || { name, key, title, bytes: new Blob([data]) };
     const ok = api.load(new Uint8Array(data));
     if (!ok) {
+      pendingSource = restoring = null;
       setLoading(false);
       showError(friendlyError('unsupported format')); // в том числе .gp5, который модуль табов не смог прочитать
       return;
     }
-    if (!key?.startsWith('lib:')) dbPut(name, data).then(refreshRecent);
+    if (!resume && !key?.startsWith('lib:')) dbPut(name, data).then(refreshRecent);
   }
 
   /** Таб из библиотеки: файл читает приложение (только внутри выбранной папки). */
@@ -790,9 +859,9 @@ export function createTabs(root, { engine, store, chain }) {
   if (engine.isNative) engine.on('tabsLib', () => syncFav()); // список пришёл позже песни
   /** Недавние файлы (открытые кнопкой Open или перетаскиванием) — в раздел «Recent» библиотеки. */
   function refreshRecent() {
-    return dbAll().then((list) => library.setRecent(list.map(({ name, opened }) => ({ name, opened }))));
+    return dbAll().then(list => library.setRecent(list));
   }
-  refreshRecent();
+  let recentRequested = false;
 
   function setLibOpen(on) {
     opts.lib = on;
@@ -824,7 +893,7 @@ export function createTabs(root, { engine, store, chain }) {
     }
   }
 
-  async function openDemo() {
+  async function openDemo(resume = null) {
     const request = ++openRequest;
     showError(null);
     await ensureApi();
@@ -833,10 +902,15 @@ export function createTabs(root, { engine, store, chain }) {
     fileName = null;
     fileKey = null;
     library.setCurrent(null);
+    restoring = resume;
+    pendingSource = { demo: true };
     api.tex(DEMO);
   }
 
   function onScore(s) {
+    releaseViewport();
+    source = pendingSource;
+    pendingSource = null;
     // Синтезатор хранит соло и mute по MIDI-каналам и при смене песни их не сбрасывает. Соло прошлой песни
     // на канале, которого в новой нет, глушило бы всю новую песню — у табов из одной дорожки звука не было совсем.
     // api.changeTrackSolo тут не годится: дорожки он ищет по номеру в уже новой песне.
@@ -849,7 +923,7 @@ export function createTabs(root, { engine, store, chain }) {
       }
     }
     score = s;
-    levels = [];
+    levels.clear();
     closePop();
     ref.empty.hidden = true;
     ref.paper.hidden = false;
@@ -857,13 +931,13 @@ export function createTabs(root, { engine, store, chain }) {
     ref.tracks.hidden = false;
     ref.scoreTitle.textContent = s.title || (fileName ? fileTitle : '') || 'Untitled';
     ref.scoreArtist.textContent = s.artist || '';
-    ref.scroll.scrollTop = 0;
+    ref.scroll.scrollTop = scrollTop = 0;
     syncFav();
     ref.time.textContent = '0:00';
     ref.bar.style.transform = 'scaleX(0)';
-    loadMix();
+    if (!restoring) loadMix();
     // дорожка, которую ты сам выбрал для этой песни, иначе — первая гитара
-    const saved = store.get('tabs.pick.' + songKey(), null);
+    const saved = restoring?.index ?? store.get('tabs.pick.' + songKey(), null);
     selectTrack(saved != null && s.tracks[saved] ? saved : defaultTrack(s));
   }
 
@@ -1217,6 +1291,35 @@ export function createTabs(root, { engine, store, chain }) {
       openFromLibrary(m.rel, n.title).catch(() => {});
     });
   }
+  function unloadScore() {
+    if (active || !api || playing || restoring || pendingSource) return;
+    const range = api.playbackRange;
+    if (score && source) {
+      suspended = { source, index: track.index, time: api.timePosition, top: scrollTop,
+        range: range && { startTick: range.startTick, endTick: range.endTick } };
+    }
+    const old = api;
+    api = apiPromise = score = track = source = fb = null;
+    ready = false;
+    releaseViewport();
+    old.destroy();
+    levels.clear();
+    ref.trkList.replaceChildren();
+    ref.pop.replaceChildren();
+    ref.fret.replaceChildren();
+    ref.tracks.hidden = ref.transport.hidden = ref.paper.hidden = ref.fret.hidden = true;
+    tb.classList.remove('has-fret');
+    syncTransport();
+  }
+
+  async function resumeScore(state) {
+    if (state.source.demo) return openDemo(state);
+    const request = ++openRequest;
+    const { bytes, name, key, title } = state.source;
+    const data = await bytes.arrayBuffer();
+    if (request === openRequest) await openBytes(request, name, data, key, title, state);
+  }
+
   let toastTimer = null;
   function toast(text) {
     ref.toast.textContent = text;
@@ -1250,14 +1353,30 @@ export function createTabs(root, { engine, store, chain }) {
   return {
     setActive(on) {
       active = on;
+      clearTimeout(unloadTimer);
       if (!on) {
         api?.pause();
+        unloadTimer = setTimeout(unloadScore, UNLOAD_MS);
         closePop();
         cancelArm();
         return;
       }
+      // Load alphaTab and the sound bank only when a score is opened.
+      if (!recentRequested) {
+        recentRequested = true;
+        refreshRecent();
+      }
       if (opts.lib) library.load();
-      ensureApi().catch(() => {});
+      if (suspended) {
+        const state = suspended;
+        suspended = null;
+        setLoading(true, 'Restoring tab…');
+        resumeScore(state).catch(e => {
+          setLoading(false);
+          ref.empty.hidden = false;
+          showError(friendlyError(e.message));
+        });
+      }
     },
     /** Горячие клавиши экрана (k — из app.js: 'space', 'left', 'ctrl+o'…). true — клавиша обработана. */
     onKey(k, e) {

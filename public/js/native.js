@@ -264,6 +264,10 @@ class NativeEngine {
     this.post({ t: 'pickFile', id, kind });
   }
 
+  setPitchEnabled(on) {
+    this.post({ t: 'pitch', on: on ? 1 : 0 });
+  }
+
   setChromaEnabled(on) {
     this.post({ t: 'chroma', on: on ? 1 : 0 });
   }
