@@ -26,8 +26,7 @@ internal sealed class MainForm : Form
 
     private static int MonitorDpi(Rectangle area) =>
         GetDpiForMonitor(MonitorFromPoint(area.Location, 2), 0, out var dpi, out _) == 0 ? (int)dpi : 96;
-    private static string LayoutPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lad", "window.json");
+    private static string LayoutPath => Path.Combine(AppPaths.User, "window.json");
     private CoreWebView2Environment? webEnv;
 
     /// <summary>Самопроверка со снимком (--screenshot): окна за пределами экрана, без фокуса и без значка на панели
@@ -164,8 +163,7 @@ internal sealed class MainForm : Form
         base.OnLoad(e);
         try
         {
-            string data = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lad", "WebView2");
+            string data = AppPaths.WebView2;
             // за пределами экрана Chromium считает окно закрытым и почти останавливает отрисовку и таймеры — в самопроверке это выключаем
             CoreWebView2EnvironmentOptions? opts = Hidden
                 ? new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling")
@@ -187,6 +185,8 @@ internal sealed class MainForm : Form
             if (shotPath != null) core.NavigationCompleted += async (_, _) => await Screenshot();
             if (t3kTestPath != null) core.NavigationCompleted += async (_, _) => await T3kSelfTest();
             if (ssTestPath != null) core.NavigationCompleted += (_, _) => BeginInvoke(SongsterrSelfTest);
+            // хранилище настроек пустое (профиль сброшен) — до страницы вернуть их из settings.json
+            if (SettingsBackup.RestoreScript(Host) is { } restore) await core.AddScriptToExecuteOnDocumentCreatedAsync(restore);
             core.Navigate($"https://{Host}/index.html");
         }
         catch (Exception ex) when (Hidden)
@@ -255,6 +255,9 @@ internal sealed class MainForm : Form
                     break;
                 case "vst3Scan":
                     _ = Vst3ScanAsync(Int(m, "force") != 0);
+                    break;
+                case "settingsBackup":
+                    SettingsBackup.Save(m.GetProperty("items"));
                     break;
                 case "vst3Editor":
                     OpenPluginWindow(Str(m, "id"));
@@ -469,8 +472,7 @@ internal sealed class MainForm : Form
     // ---------- библиотека табов: папка с файлами Guitar Pro ----------
 
     private static readonly string[] TabFormats = [".gp", ".gpx", ".gp5", ".gp4", ".gp3", ".musicxml", ".mxl"];
-    private static string TabsSettingPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lad", "tabs-library.txt");
+    private static string TabsSettingPath => Path.Combine(AppPaths.User, "tabs-library.txt");
 
     private static string? TabsRoot()
     {

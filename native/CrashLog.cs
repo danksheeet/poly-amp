@@ -14,8 +14,8 @@ internal static class CrashLog
     private static string lastText = "";
     private static DateTime lastAt;
 
-    public static string PathName { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lad", "crash.log");
+    // у самопроверок свой журнал во временной папке — их ошибки не смешиваются с ошибками пользователя
+    public static string PathName => Path.Combine(AppPaths.Run, "crash.log");
 
     public static void Write(string kind, Exception ex) => Write(kind, ex.ToString());
 

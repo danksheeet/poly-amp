@@ -19,6 +19,9 @@ internal static class Program
         // аудиоколбэк не должен ждать сборщика мусора
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
 
+        // самопроверки работают в своей временной папке и не трогают профиль, настройки и журнал пользователя
+        AppPaths.SelfTest = args.Any(a => a is "--screenshot" or "--t3ktest" or "--sstest" or "--dsptest" or "--maketest" or "--asiotest");
+
         if (args.Length >= 2 && args[0] == "--dsptest") return Tests.Dsp(args[1]);
         if (args.Length >= 2 && args[0] == "--maketest") { NamTests.WriteSamples(args[1]); return 0; }
         if (args.Length >= 2 && args[0] == "--asiotest") return Tests.Asio(args[1], args.ElementAtOrDefault(2));

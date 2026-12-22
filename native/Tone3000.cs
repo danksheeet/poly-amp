@@ -38,8 +38,7 @@ internal sealed class Tone3000Client
 
     // ---------- ключ приложения (publishable key из настроек аккаунта TONE3000) ----------
 
-    private static string KeyPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lad", "tone3000-key.txt");
+    private static string KeyPath => Path.Combine(AppPaths.User, "tone3000-key.txt");
 
     public static string? LoadKey()
     {

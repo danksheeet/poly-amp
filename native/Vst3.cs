@@ -180,10 +180,10 @@ internal sealed unsafe class Vst3Block : Block
     };
 }
 
-/// <summary>Состояние плагинов (их ручки и пресеты) — файлом на блок в %LOCALAPPDATA%\Lad\vst3.</summary>
+/// <summary>Состояние плагинов (их ручки и пресеты) — файлом на блок в %LOCALAPPDATA%\Lad\vst3 (у самопроверок — во временной папке).</summary>
 internal static class Vst3State
 {
-    private static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lad", "vst3");
+    private static string Dir => Path.Combine(AppPaths.Run, "vst3");
 
     private static string FileFor(string id)
     {
@@ -227,7 +227,8 @@ internal static class Vst3Scanner
         public string? Error { get; set; }
     }
 
-    private static string CacheFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lad", "vst3-cache.json");
+    // у самопроверок свой список: они не запускают поиск по плагинам пользователя и не переписывают его кэш
+    private static string CacheFile => Path.Combine(AppPaths.Run, "vst3-cache.json");
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
     /// <summary>Искали ли уже плагины (тогда новые подхватываются сами при запуске).</summary>

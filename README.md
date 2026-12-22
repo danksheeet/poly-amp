@@ -109,8 +109,9 @@ You can play local files without an account. Songsterr and TONE3000 have their o
 - **Windows won't start the app**: releases are not code-signed. If SmartScreen says *Windows protected your PC*,
   click **More info → Run anyway**. Smart App Control blocks unsigned apps without offering that option.
 
-Settings are stored in `%LOCALAPPDATA%\Lad`; downloaded tones in `Documents\Poly Amp`. To uninstall, delete the app
-folder and `%LOCALAPPDATA%\Lad`, and `Documents\Poly Amp` if you no longer need your tones.
+Settings are stored in `%LOCALAPPDATA%\Lad`, with a backup copy in `settings.json` that the app restores if its storage
+is ever reset; downloaded tones in `Documents\Poly Amp`. To uninstall, delete the app folder and `%LOCALAPPDATA%\Lad`,
+and `Documents\Poly Amp` if you no longer need your tones.
 
 ## Support the project
 
@@ -180,6 +181,7 @@ native/                 the app: .NET 10, WinForms + WebView2, NAudio ASIO and W
   Songsterr.cs          Songsterr window: their Guitar Pro download goes straight into the tab library
   MainForm.cs           the window and messaging with the UI
   CrashLog.cs           error log for bug reports (%LOCALAPPDATA%\Lad\crash.log)
+  AppData.cs            data folders, a separate folder for self-tests, settings backup (settings.json)
   Tests.cs, NamTests.cs self-tests
   namcore/              C wrapper around the NAM library and its build script
   vst3host/             C wrapper around the VST3 SDK hosting classes and its build script
