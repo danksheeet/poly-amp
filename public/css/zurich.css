@@ -56,6 +56,8 @@ html[data-view=play] body .rig {
   --b-bg:var(--bg); --b-panel:var(--card); --b-raise:var(--paper); --b-ink:var(--ink);
   padding:0 var(--gutter); gap:0; background:var(--bg);
 }
+/* в Sound у main нет полей (их держит .rig) — плашки предупреждений и ошибок встают в те же поля */
+html[data-view=play] main > .notice { margin:12px var(--gutter) 6px; }
 .pl .pl-body { border-top:1px solid var(--rule); padding-top:14px; grid-template-columns:clamp(230px,21%,340px) clamp(210px,19%,310px) minmax(0,1fr); gap:16px; }
 .pl .detail.pl-win { background:none; border:0; padding:0; border-radius:0; gap:10px; overflow:auto; }
 .pl .detail.pl-win > * { margin:0; }
@@ -74,7 +76,7 @@ html[data-view=play] body .rig {
 .pl .pl-win .dt-choice .seg { background:none; gap:1.5cqw; }
 .pl .pl-win .dt-choice button { background:none; border:none; padding:6px 0; color:var(--ink-3); font-size:clamp(14px,1.55cqw,24px); }
 .pl .pl-win .dt-choice button[aria-pressed=true] { color:var(--accent); }
-.z-fader { display:grid; grid-template-columns:4.65em minmax(60px,1fr) minmax(2em,auto); align-items:center; gap:1em; color:var(--ink); font-size:clamp(16px,1.95cqw,32px); line-height:1.1; letter-spacing:-.02em; }
+.z-fader { display:grid; grid-template-columns:4.65em minmax(60px,1fr) minmax(3.9em,auto); align-items:center; gap:1em; color:var(--ink); font-size:clamp(16px,1.95cqw,32px); line-height:1.1; letter-spacing:-.02em; }
 .z-fader output { text-align:right; font-size:.95em; }
 .z-fader input[type=range] { width:100%; min-width:0; height:32px; margin:0; appearance:none; cursor:ew-resize; background:linear-gradient(var(--ink),var(--ink)) center/100% 2px no-repeat; }
 .z-fader input[type=range]::-webkit-slider-runnable-track { background:transparent; height:18px; }
@@ -88,7 +90,7 @@ html[data-view=play] body .rig {
 @media(max-width:980px) {
   .top .input { gap:0; }
   .pl .pl-body { grid-template-columns:207px 196px minmax(0,1fr); gap:10px; }
-  .pl .z-fader { grid-template-columns:4.65em minmax(50px,1fr) auto; font-size:14px; gap:.55em; }
+  .pl .z-fader { grid-template-columns:4.65em minmax(50px,1fr) minmax(3.9em,auto); font-size:14px; gap:.55em; }
   .pl .pb-head span { display:none; }
 }
 @media(max-width:860px) {
@@ -195,7 +197,12 @@ html[data-view=tabs] .tb.has-fret .tb-score { min-height:110px; }
   .tb .tb-top,.tb .tb-tracks { padding-block:4px; }
   .tb .tb-fret { margin-top:4px; }
   .tb .tb-score { margin-top:5px; }
-  .tb .trk-list { max-height:36px; }
+  /* одна строка плиток с прокруткой вбок вместо крошечной вертикальной полосы; скрытые дорожки выдаёт гаснущий край */
+  .tb .trk-list { max-height:none; flex-wrap:nowrap; overflow:auto hidden; scrollbar-width:none; scroll-padding-inline:44px; }
+  .tb .trk-list > * { flex:none; }
+  .tb .trk-list.is-clipped { mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent); }
+  .tb .trk-list.is-scrolled { mask-image:linear-gradient(to right,transparent,#000 44px); }
+  .tb .trk-list.is-clipped.is-scrolled { mask-image:linear-gradient(to right,transparent,#000 44px,#000 calc(100% - 44px),transparent); }
 }
 .modal-backdrop .modal { max-height:calc(100dvh - 36px); overflow-y:auto; overscroll-behavior:contain; }
 .mix-pop,.mt-pop { max-height:calc(100dvh - var(--mast) - 18px); overflow-y:auto; }
@@ -363,6 +370,8 @@ html[data-view=tabs] main:has(> #view-tabs:not([hidden])) { padding:0 var(--gutt
 
 .tb-empty .tb-intro small { text-transform:none; letter-spacing:0; font:600 15px var(--text); }
 .tb-empty .tb-drop-actions .btn { font-size:15px; }
+/* кнопка «Library» в пустом экране — только пока библиотека закрыта */
+.lib-open .tb-empty .tb-libopen { display:none; }
 .z-side .dt-tone .select-dark,.z-side .dt-tone .rbtn { border:1px solid var(--rule); background:var(--paper); color:var(--ink); }
 .z-side .dt-tone .seg-dark { background:none; }
 .z-side .dt-tone .seg-dark button[aria-pressed=true] { background:var(--accent); color:var(--bg); }

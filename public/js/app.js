@@ -404,14 +404,17 @@ function renderLoad() {
     (peak >= 1 ? ' · over budget, the sound may crackle' : '');
   $('loadPeak').classList.toggle('over', peak >= 1);
   const rows = chain.blocks().map((b, i) => ({
+    order: i,
     index: String(i + 1).padStart(2, '0'),
     name: describeBlock(b, engine).title,
     cost: costs.get(b.id) || 0,
     off: !b.on || views.play.bypass
   }));
   const other = Math.max(0, cpu - rows.reduce((sum, r) => sum + r.cost, 0));
-  rows.push({ index: '', name: 'Mix & audio I/O', cost: other });
-  rows.sort((a, b) => b.cost - a.cost);
+  rows.push({ order: rows.length, index: '', name: 'Mix & audio I/O', cost: other });
+  // по показанной доле (0.1%), при равенстве — в порядке цепочки, чтобы строки не прыгали при каждом обновлении
+  const shown = (r) => Math.round(r.cost * 1000);
+  rows.sort((a, b) => shown(b) - shown(a) || a.order - b.order);
   const fragment = document.createDocumentFragment();
   for (const { index, name, cost, off } of rows) {
     const row = document.createElement('div');

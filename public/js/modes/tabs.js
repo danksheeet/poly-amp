@@ -210,6 +210,7 @@ export function createTabs(root, { engine, store, chain }) {
               <div class="tb-drop-actions">
                 <button class="btn btn-primary btn-lg" data-ref="open2">${icon('folder')} Open file</button>
                 <button class="btn btn-lg" data-ref="demo">${icon('play')} Example exercise</button>
+                <button class="btn btn-lg tb-libopen" data-ref="libOpen" title="Show the library: tabs from your folder and recent files">${icon('library')} Library</button>
               </div>
             </div>
           </div>
@@ -441,7 +442,7 @@ export function createTabs(root, { engine, store, chain }) {
       if (playing) {
         releaseViewport();
         cancelArm();
-      }
+      } else fretAtCursor();
       syncTransport();
     });
     // позиция приходит десятки раз в секунду — страницу трогаем, только когда цифра или полоса правда изменились
@@ -455,6 +456,7 @@ export function createTabs(root, { engine, store, chain }) {
       if (time !== shown.time) ref.time.textContent = shown.time = time;
       if (total !== shown.total) ref.total.textContent = shown.total = total;
       if (bar !== shown.bar) ref.bar.style.transform = `scaleX(${(shown.bar = bar)})`;
+      if (!playing) fretAtCursor(e.currentTick);
     });
     api.playedBeatChanged.on(onPlayedBeat);
     // какие дорожки сейчас звучат: alphaTab сообщает о каждой сыгранной ноте, синхронно со звуком
@@ -690,9 +692,27 @@ export function createTabs(root, { engine, store, chain }) {
     ref.mixBtn.hidden = score.tracks.length < 2;
     if (index != null) chips[index]?.querySelector(focused.matches('.trk-btn') ? '.' + focused.classList[1] : '.trk-main')?.focus({preventScroll:true});
     const selected = chips[index ?? track.index];
-    if (selected && ref.trkList.scrollHeight > ref.trkList.clientHeight)
+    const list = ref.trkList;
+    if (selected && (list.scrollHeight > list.clientHeight || list.scrollWidth > list.clientWidth))
       selected.scrollIntoView({block:'nearest',inline:'nearest'});
+    syncStripEdges();
   }
+  // В низком окне плитки идут одной строкой с прокруткой вбок: колесо листает её,
+  // а края гаснут, пока за ними есть дорожки
+  function syncStripEdges() {
+    const l = ref.trkList;
+    const over = l.scrollWidth > l.clientWidth + 1;
+    l.classList.toggle('is-clipped', over && l.scrollLeft + l.clientWidth < l.scrollWidth - 1);
+    l.classList.toggle('is-scrolled', over && l.scrollLeft > 1);
+  }
+  ref.trkList.addEventListener('scroll', syncStripEdges, { passive: true });
+  new ResizeObserver(syncStripEdges).observe(ref.trkList);
+  ref.trkList.addEventListener('wheel', (e) => {
+    const l = ref.trkList;
+    if (l.scrollWidth <= l.clientWidth + 1 || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    l.scrollLeft += e.deltaY;
+  }, { passive: false });
 
   function buildMixer(box) {
     box.classList.add('tb-mixer');
@@ -703,7 +723,7 @@ export function createTabs(root, { engine, store, chain }) {
       for (const sync of syncRows) sync();
     }
     const head = el('div', 'tb-pop-head');
-    head.append(el('b', '', 'Mixer'), el('small', '', 'volume, mute and solo for each track; click a name to show and play it'));
+    head.append(el('b', '', 'Mixer'), el('small', '', 'Volume, mute and solo for each track. Click a name to show and play it.'));
     box.append(head);
     const short = shortNames(score.tracks);
     score.tracks.forEach((t, i) => {
@@ -874,6 +894,7 @@ export function createTabs(root, { engine, store, chain }) {
     if (api && score) requestAnimationFrame(() => api.render());
   }
   ref.libBtn.addEventListener('click', () => { setLibOpen(true); libHide.focus(); });
+  ref.libOpen.addEventListener('click', () => { setLibOpen(true); libHide.focus(); });
   // открытая библиотека прячется кнопкой в своём заголовке, закрытая открывается кнопкой слева в плеере
   const libHide = el('button', 'ib ib-sm lb-hide');
   libHide.innerHTML = icon('panelClose');
@@ -996,6 +1017,7 @@ export function createTabs(root, { engine, store, chain }) {
 
   // ---------- гриф ----------
   let fb = null;
+  let fretBeat = null; // доля, чьи ноты сейчас на грифе
 
   function setupFretboard() {
     const show = opts.fret && !!track;
@@ -1020,6 +1042,8 @@ export function createTabs(root, { engine, store, chain }) {
     } else {
       fb.setMarkers([]);
     }
+    fretBeat = null;
+    if (!playing) fretAtCursor();
   }
   function showOnFret(notes, kind) {
     if (!fb || ref.fret.hidden) return;
@@ -1031,7 +1055,16 @@ export function createTabs(root, { engine, store, chain }) {
   }
 
   function onPlayedBeat(beat) {
-    if (beat?.voice?.bar?.staff?.track === track) showOnFret(beat.notes, 'chord');
+    if (beat?.voice?.bar?.staff?.track !== track) return;
+    fretBeat = beat;
+    showOnFret(beat.notes, 'chord');
+  }
+  // alphaTab сообщает о доле только во время игры: после стопа, перемотки или выделения тактов
+  // гриф сам берёт ноты доли под курсором, иначе на нём оставался прошлый аккорд
+  function fretAtCursor(tick = api?.tickPosition) {
+    if (!fb || ref.fret.hidden || !track || !api?.tickCache) return;
+    const beat = api.tickCache.findBeat(new Set([track.index]), tick)?.beat;
+    if (beat && beat !== fretBeat) onPlayedBeat(beat);
   }
 
   // Однократный запуск по переходу от тишины к сигналу, без распознавания высоты.

@@ -22,7 +22,8 @@ export class Fretboard {
     this.tuning = tuning;
     this.last = tuning.length - 1;
     this.fw = 62;
-    this.x0 = 58;
+    // слева от порожка: буквы струн, затем кружок открытой струны — с зазором, чтобы кружок не наезжал на букву
+    this.x0 = 74;
     this.top = 24;
     this.gap = 27;
     this.W = this.x0 + frets * this.fw + 14;

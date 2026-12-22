@@ -12,15 +12,15 @@ Just want to try it? Open **Tabs → Example exercise** and press **Space**. You
 
 Start with the built-in amp or use your own VST3 plugins, Neural Amp Modeler captures and cabinet impulse responses. Click a block in the chain to edit it. Press **B** to compare your tone with the dry guitar.
 
-![Switching amp channels, raising gain and selecting effects in the signal chain](docs/screenshots/sound.gif)
+![Switching amp channels, raising gain, choosing a cabinet and setting the delay](docs/screenshots/sound.gif)
 
 ## Practise a song one section at a time
 
-![Guitar and bass tracks in the built-in warm-up exercise](docs/screenshots/tabs.png)
+![The built-in warm-up exercise with the fretboard showing the chord under the cursor](docs/screenshots/tabs.png)
 
 Pick a track, drag across the bars you want to practise and press **L** to loop them. Slow the song down with **−**. Press **F** to see where the notes land on the fretboard.
 
-![The playback cursor follows the guitar part as notes light up on the fretboard](docs/screenshots/practice.gif)
+![Selecting two bars, looping them at 75% speed while the notes light up on the fretboard](docs/screenshots/practice.gif)
 
 ## Get started
 
