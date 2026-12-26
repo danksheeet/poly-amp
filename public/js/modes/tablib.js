@@ -1,15 +1,19 @@
 // Библиотека табов: файлы Guitar Pro из выбранной папки (со всеми подпапками).
-// Одна песня в разных форматах (.gp, .gpx, .gp5 и PDF рядом) показывается одной строкой со значками форматов.
-// Порядок на выбор: по папкам, по названию, по исполнителю, недавно добавленные, недавно открытые.
+// По папкам и по исполнителям это дерево: папка → альбом → песни. Оно свёрнуто, пока ветку не откроют; остальные
+// порядки (по названию, недавно добавленные, недавно открытые) и поиск — плоские списки.
+// Одна песня в разных форматах (.gp, .gpx, .gp5 и PDF — рядом или в соседних папках «GP», «GPX», «PDF») — одна строка.
 // Название и исполнитель — из имени файла («Artist - Title», у Songsterr «Artist-Title-MM-DD-YYYY») и из папок
 // («CHON-Grow Sheet Happens»); номера дорожек и служебные хвосты вроде «GP», «Guitar Tabs» в название не попадают.
-// Сверху — кнопка «Add from Songsterr», «Избранное» (звёздочка у песни) и «Недавние». Песню можно удалить: её файлы уходят в Корзину.
+// Сверху — «Избранное» (звёздочка у песни) и «Недавние». Песню можно удалить: её файлы уходят в Корзину.
 import { icon } from '../icons.js';
 
 const PRIORITY = ['gp', 'gpx', 'gp5', 'gp4', 'gp3', 'musicxml', 'mxl'];
 const LABEL = { gp: 'GP', gpx: 'GPX', gp5: 'GP5', gp4: 'GP4', gp3: 'GP3', musicxml: 'XML', mxl: 'MXL', pdf: 'PDF' };
 // служебные папки: «GPX», «PDF», «2. GuitarPro Files», «Guitar Pro 7 Files», «… Tabs GP GPX PDF», «Chimera Guitar Tabs»
-const NOISE = /^(\d+[.)]?\s*)?(pdfs?|pdf tab books?|gpx?|gp\d|guitar ?pro( \d+)?( files)?|tabs?|.*\bguitar tabs?|.*\btabs? gp gpx pdf)$/i;
+const NOISE = /^(\d+[.)]?\s*)?(tabs?|.*\bguitar tabs?|.*\btabs? gp gpx pdf)$/i;
+// из них папки одного формата: рядом с «GP» лежит «GPX» с теми же песнями
+const FORMAT_DIR = /^(\d+[.)]?\s*)?(pdfs?( files?)?|pdf tab books?|gpx?|gp\d|guitar ?pro( \d+)?( files)?)$/i;
+const isNoise = (dir) => FORMAT_DIR.test(dir.trim()) || NOISE.test(dir.trim());
 const SORTS = [
   ['folder', 'Folders'],
   ['title', 'Title'],
@@ -18,6 +22,7 @@ const SORTS = [
   ['opened', 'Recently opened'],
 ];
 const SORT_LABEL = Object.fromEntries(SORTS);
+const STRINGS = /\s+(\d+)[ -]?strings?\b/i;
 const RECENT_N = 5; // строк в «Недавних»
 const OPENED_MAX = 300; // сколько времён открытия помнить
 const DAY = 86400000;
@@ -30,7 +35,8 @@ const TRACK_DOT = /^\[\d+\]\s*|^\d{1,3}[.)]\s*/; // «[10] Chimera», «2. Resur
 const TRACK_PAD = /^\d{1,3}\s+(?=\S)/; // «01 Drift», «10 Dead End» — только в папке, где номера с нулём впереди
 
 const norm = (s) => s.toLowerCase().replace(/ё/g, 'е');
-const stripNum = (s) => s.replace(/^\[\d+\]\s*|^\d+[.)]?\s*/, '');
+const FOLDER_NUM = /^\[(\d+)\]\s*|^(\d+)[.)]\s*/; // «[10] Chimera», «4. New Levels»; «6 STRING» — не номер
+const stripNum = (s) => s.replace(FOLDER_NUM, '');
 const cmp = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
 const isSongsterr = (name) => norm(name) === 'songsterr';
 
@@ -44,7 +50,7 @@ export function parseName(base, numbered = false) {
     artist = ss[1].trim();
     s = ss[2].trim();
   }
-  s = s.replace(/\s+guitar\s+tabs?$/i, '').replace(/\s+gpx?(\s+pack)?$/i, '').trim();
+  s = s.replace(/\s+guitar\s+tabs?(?=\s|$)/i, '').replace(/\s+gpx?(\s+pack)?$/i, '').trim();
   const t = s.match(TRACK_DOT) || (numbered ? s.match(TRACK_PAD) : null);
   if (t && t[0].length < s.length) {
     track = parseInt(t[0].match(/\d+/)[0], 10);
@@ -64,94 +70,106 @@ export function parseName(base, numbered = false) {
 
 /** «CHON-CHON Self Titled Sheet Happens» → «CHON Self Titled», «CHON-Homey» → «CHON · Homey». */
 function cleanSeg(seg) {
-  let s = stripNum(seg).replace(/_+$/, '').replace(/\bsheet happens\b/gi, '').trim();
+  let s = stripNum(seg).replace(/_+$/, '').replace(/\bsheet happens\b/gi, '').replace(/\s*\(tabs?\)\s*$/i, '').trim();
   s = s.replace(/^([^\s-]+)-\1\b/i, '$1');
   s = s.replace(/^([^\s-]+)-(?=\S)/, '$1 · ');
-  return s.trim();
+  return s.trim() || seg;
+}
+
+/** «CHON · Grow» → «Grow», «Polyphia - Be Not Afraid» → «Be Not Afraid»: исполнителя пишем отдельно. */
+function withoutArtist(name, artist) {
+  const rest = artist && norm(name).startsWith(norm(artist)) ? name.slice(artist.length).match(/^\s*[·–—-]\s*(.+)$/) : null;
+  return rest ? rest[1] : name;
 }
 
 /** Исполнитель из папки вида «CHON-Grow Sheet Happens» (папка верхнего уровня не в счёт: «Neo-Soul» — не исполнитель). */
 function folderArtist(segments) {
   for (const seg of segments) {
-    if (NOISE.test(seg.trim())) continue;
+    if (isNoise(seg)) continue;
     const m = stripNum(seg.trim()).match(/^([^\s-]+)-(?=\S)/);
     if (m) return m[1];
   }
   return '';
 }
 
-/** Подпись: альбом и подпапки без служебных папок и без папки, названной как сама песня. */
-function context(segments, title, songsIn = () => 0) {
-  const t = norm(stripNum(title));
-  return segments
-    .filter((seg, i) => {
-      const s = norm(seg.trim());
-      if (NOISE.test(seg.trim())) return false;
-      // папка с несколькими песнями — альбом, даже если называется как одна из них («CHON-Newborn Sun»)
-      return songsIn(i) > 1 || (!s.includes(t) && !t.includes(norm(stripNum(seg.trim()))));
-    })
-    .map(cleanSeg)
-    .filter(Boolean)
-    .join(' · ');
-}
+/** Название и папка — об одном и том же: «Look But Don't Touch» в папке «3. Look But Don't Touch». */
+const sameName = (a, b) => norm(a).includes(norm(b)) || norm(b).includes(norm(a));
 
 /** Список файлов → песни (одна песня в нескольких форматах — одна запись). */
 export function buildEntries(items) {
   // папки с нумерацией дорожек: хотя бы один файл начинается с «01 », «02.» и т. п.
   const numbered = new Set();
-  const songs = new Map(); // папка (вместе с подпапками) → какие песни в ней лежат
   for (const it of items) {
-    const parts = it.rel.split(/[\\/]/);
-    const file = parts.pop();
-    if (/^0\d[\s.)]/.test(file)) numbered.add(norm(parts.join('/')));
-    const song = norm(parts.join('/') + '/' + file.replace(/\.[^.]+$/, ''));
-    for (let i = 1; i <= parts.length; i++) {
-      const p = norm(parts.slice(0, i).join('/'));
-      if (!songs.has(p)) songs.set(p, new Set());
-      songs.get(p).add(song);
-    }
+    const [, dir, file] = it.rel.match(/^(?:(.*)[\\/])?([^\\/]+)$/);
+    if (/^0\d[\s.)]/.test(file)) numbered.add(norm((dir || '').replace(/\\/g, '/')));
   }
-  const map = new Map();
+  const map = new Map(); // песня без учёта формата → записи; вторая появляется, только если формат уже занят другим файлом
+  const entries = [];
   for (const it of items) {
     const parts = it.rel.split(/[\\/]/);
-    const file = parts.pop();
-    const base = file.replace(/\.[^.]+$/, '');
-    const dir = parts.join('/');
-    const key = norm(dir + '/' + base);
-    let e = map.get(key);
+    const base = parts.pop().replace(/\.[^.]+$/, '');
+    const home = parts.filter((p, i) => !i || !FORMAT_DIR.test(p.trim()));
+    const song = norm(home.join('/') + '/' + base.replace(/\s+gpx?(\s+pack)?$/i, ''));
+    if (!map.has(song)) map.set(song, []);
+    let e = map.get(song).find((x) => !x.files[it.ext]);
     if (!e) {
-      const n = parseName(base, numbered.has(norm(dir)));
-      const segs = parts.slice(1);
-      e = {
-        key,
-        title: n.title,
-        track: n.track,
-        artist: n.artist || folderArtist(segs),
-        nameArtist: !!n.artist,
-        collection: parts[0] || 'No folder',
-        context: context(segs, n.title, (i) => songs.get(norm(parts.slice(0, i + 2).join('/')))?.size || 0),
-        files: {},
-        pdf: null,
-        rels: [],
-        mtime: 0,
-      };
-      map.set(key, e);
+      e = { files: {}, parts, base, home: home.join('/'), mtime: 0 };
+      map.get(song).push(e);
+      entries.push(e);
     }
-    if (it.ext === 'pdf') e.pdf = it.rel;
-    else e.files[it.ext] = it.rel;
-    e.rels.push(it.rel);
+    e.files[it.ext] = it.rel;
     e.mtime = Math.max(e.mtime, it.mtime || 0);
   }
-  const entries = [...map.values()];
-  for (const e of entries) {
-    e.formats = PRIORITY.filter((x) => e.files[x]);
-    const a = norm(e.artist);
-    e.album = a && norm(e.context).startsWith(a + ' · ') ? e.context.slice(e.artist.length + 3) : a && norm(e.context) === a ? '' : e.context;
-    e.group = e.artist || e.collection; // для сортировки по исполнителю: без исполнителя — по своей папке
-    e.hay = norm([e.title, e.artist, e.context, e.collection, ...e.rels].join(' '));
+  for (const e of entries) e.name = parseName(e.base, numbered.has(norm(e.parts.join('/'))));
+  // та же песня под чуть другим именем: «CAN YOU FEEL IT Guitar Tab.gpx» и «Polyphia - CAN YOU FEEL IT Guitar Tab.gp»
+  const byTitle = new Map();
+  const agree = (a, b) => a == null || a === '' || b == null || b === '' || norm(String(a)) === norm(String(b));
+  const songs = entries.filter((e) => {
+    const k = norm(e.home + '/' + e.name.title);
+    if (!byTitle.has(k)) byTitle.set(k, []);
+    const same = byTitle.get(k).find((x) => agree(x.name.artist, e.name.artist) && agree(x.name.track, e.name.track) && !Object.keys(e.files).some((f) => x.files[f]));
+    if (!same) return byTitle.get(k).push(e);
+    Object.assign(same.files, e.files);
+    same.mtime = Math.max(same.mtime, e.mtime);
+    same.name.artist ||= e.name.artist;
+    same.name.track ??= e.name.track;
+    return false;
+  });
+  for (const e of songs) {
+    const { pdf = null, ...tabs } = e.files;
+    e.pdf = pdf;
+    e.files = tabs;
+    e.formats = PRIORITY.filter((x) => tabs[x]);
+    e.rels = [...e.formats.map((x) => tabs[x]), ...(pdf ? [pdf] : [])];
+    // у каждого файла был свой ключ (папка и имя без расширения): избранное могло запомнить любой из них
+    e.keys = [...new Set(e.rels.map((rel) => norm(rel.replace(/\\/g, '/').replace(/\.[^./]+$/, ''))))];
+    e.key = e.keys[0];
+
+    const n = e.name;
+    const segs = e.parts.slice(1);
+    e.collection = e.parts[0] || 'No folder';
+    e.title = n.title;
+    e.nameArtist = !!n.artist;
+    e.artist = n.artist || folderArtist(segs);
+    // альбом — первая неслужебная папка внутри коллекции; то, что глубже, — папка песни или части
+    const at = segs.findIndex((s) => !isNoise(s));
+    const inner = at < 0 ? [] : segs.slice(at + 1);
+    e.albumDir = at < 0 ? '' : e.parts.slice(0, at + 2).join('/');
+    e.albumFull = at < 0 ? '' : cleanSeg(segs[at].trim());
+    e.album = withoutArtist(withoutArtist(e.albumFull, e.artist), e.collection);
+    e.part = inner.filter((s) => !isNoise(s)).map(cleanSeg).filter((s) => !sameName(s, e.title)).pop() || '';
+    const num = inner.map((s) => !FORMAT_DIR.test(s.trim()) && s.trim().match(FOLDER_NUM)).find(Boolean); // «[10] Chimera/…», «1) LET THERE BE LIGHT/…»
+    e.track = n.track ?? (num && e.formats.length ? parseInt(num[1] || num[2], 10) : null);
+    e.group = e.artist || e.collection; // для порядка по исполнителю: без исполнителя — по своей папке
+    e.hay = norm([e.title, e.artist, e.album, e.collection, ...e.rels].join(' '));
+    // строки с одинаковым названием рядом различаем по файлу: «GPX\Saucy.gp»
+    const twins = byTitle.get(norm(e.home + '/' + e.title));
+    e.twin = twins.length > 1 && twins.every((x) => agree(x.name.artist, n.artist)) ? e.rels[0].split(/[\\/]/).slice(-2).join('\\') : '';
   }
-  entries.sort((a, b) => cmp(a.collection, b.collection) || cmp(a.context, b.context) || (a.track ?? 1e9) - (b.track ?? 1e9) || cmp(a.title, b.title));
-  return entries;
+  return songs.sort(
+    (a, b) =>
+      cmp(a.collection, b.collection) || !a.albumDir - !b.albumDir || cmp(a.albumDir, b.albumDir) || cmp(a.home, b.home) || !a.formats.length - !b.formats.length || (a.track ?? 1e9) - (b.track ?? 1e9) || cmp(a.title, b.title)
+  );
 }
 
 /** «Today», «This week», … или месяц: заголовки групп по дате. */
@@ -185,12 +203,13 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
   host.innerHTML = `
     <div class="lb-head">
       <b>Library</b><span class="lb-count" data-ref="count"></span>
+      <a class="lb-add" href="https://www.songsterr.com/" data-ref="ssBtn" target="_blank" rel="noopener" title="Find a tab on Songsterr and save it to the library">Songsterr ${icon('external')}</a>
     </div>
-    <a class="lb-add" href="https://www.songsterr.com/" data-ref="ssBtn" target="_blank" rel="noopener">Songsterr ${icon('external')}</a>
     <label class="lb-search" data-ref="search">${icon('search')}<input data-ref="q" placeholder="Song, band, album" spellcheck="false" aria-label="Search the library"></label>
     <div class="lb-filters" data-ref="filters">
       <button class="chip lb-sortbtn" data-ref="sortBtn" aria-haspopup="menu" aria-expanded="false" title="Sort the library">${icon('sort')}<span data-ref="sortLabel"></span>${icon('chevron', 'lb-sortchev')}</button>
       <button class="chip" data-ref="pdfOnly" aria-pressed="false" title="Also show PDF books without a Guitar Pro file (they open in a viewer)">${icon('file')} PDF</button>
+      <button class="ib ib-sm lb-fold" data-ref="fold" title="Collapse all folders" aria-label="Collapse all folders" hidden>${icon('collapse')}</button>
       <div class="lb-menu" data-ref="sortMenu" role="menu" aria-label="Sort" hidden></div>
     </div>
     <div class="lb-list" data-ref="list"></div>
@@ -206,7 +225,8 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
   let error = null;
   let loaded = false;
   let current = null; // rel открытого файла
-  const closed = new Set(store.get('tabs.libClosed', []));
+  const closed = new Set(store.get('tabs.libClosed', [])); // свёрнутые руками: «Избранное», «Недавние», буквы, даты
+  const unfolded = new Set(store.get('tabs.libOpen', [])); // раскрытые руками ветки дерева: оно, наоборот, свёрнуто с самого начала
   let showPdf = store.get('tabs.libPdf', false);
   let sort = SORT_LABEL[store.get('tabs.libSort', 'folder')] ? store.get('tabs.libSort', 'folder') : 'folder';
   const opened = Object.assign({}, store.get('tabs.libOpened', {})); // rel → когда открывали
@@ -249,29 +269,85 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
     if (seeded) saveOpened();
   }
 
-  function openEntry(e, ext) {
+  // ---------- дерево: папка (или исполнитель) → альбом ----------
+  const TREE = {
+    folder: {
+      top: (e) => 'dir:' + e.collection,
+      album: (e) => e.albumDir && { id: 'dir:' + e.albumDir, name: !e.artist || sameName(e.collection, e.artist) ? e.album : e.albumFull },
+    },
+    artist: {
+      top: (e) => 'artist:' + norm(e.group),
+      // песни вне альбомов — по папкам, где они лежат: «Draston's CHON tabs»
+      album: (e) =>
+        e.albumDir
+          ? { id: `artist:${norm(e.group)}|${e.albumDir}`, name: e.album }
+          : e.artist && { id: `artist:${norm(e.group)}|${e.collection}`, name: e.collection, weak: true },
+    },
+  };
+
+  /** Песни одной ветки → альбомы и песни россыпью. «Альбом» из одной песни — просто песня. */
+  function branch(items, albumOf) {
+    const by = new Map();
+    const loose = [];
+    for (const e of items) {
+      const a = albumOf(e);
+      if (!a) {
+        loose.push(e);
+        continue;
+      }
+      if (!by.has(a.id)) by.set(a.id, { ...a, items: [] });
+      by.get(a.id).items.push(e);
+    }
+    const albums = [...by.values()].filter((a) => a.items.length > 1).sort((a, b) => !!a.weak - !!b.weak);
+    for (const a of by.values()) if (a.items.length === 1) loose.push(a.items[0]);
+    if (albums.length === 1 && albums[0].weak) return { albums: [], loose: items };
+    return { albums, loose };
+  }
+
+  function unfoldTo(e) {
+    const t = TREE[sort];
+    if (!t) return;
+    unfolded.add(t.top(e));
+    const a = t.album(e);
+    if (a) unfolded.add(a.id);
+    store.set('tabs.libOpen', [...unfolded]);
+  }
+
+  function openEntry(e, ext, gid) {
     if (!entries.includes(e)) return;
+    // открыли из поиска — когда поиск очистят, песня будет видна на своём месте; из «Недавних» дерево не трогаем
+    if (gid !== FAV_KEY && gid !== RECENT_KEY && e.formats.length && ext !== 'pdf') unfoldTo(e);
     if (ext === 'pdf' || (!e.formats.length && e.pdf)) return engine.tabsOpen(e.pdf);
     const fmt = ext || e.formats[0];
     if (fmt) onOpen(e.files[fmt], e.title);
   }
 
-  /** Вторая строка: что поможет узнать песню при этом порядке. */
-  function subtitle(e, mode) {
-    if (mode === 'folder') {
-      const own = (e.nameArtist || !e.context) && !norm(e.context).includes(norm(e.artist)) ? e.artist : '';
-      return [own, e.context].filter(Boolean).join(' · ');
-    }
-    if (mode === 'artist') return e.album || (e.artist ? e.collection : '');
-    const parts = [e.artist || e.collection, e.album || (e.artist ? e.collection : '')];
-    return parts.filter((p, i) => p && (i === 0 || norm(p) !== norm(parts[0]))).join(' · ');
+  /** Вторая строка: только то, чего не видно из заголовков над песней. */
+  function subtitle(e, mode, lead) {
+    if (e.twin) return e.twin;
+    if (mode === 'album') return e.formats.length ? '' : e.part;
+    const album = e.album && !sameName(e.album, e.title) ? e.album : '';
+    if (mode === 'artist') return album || (e.artist && !sameName(e.collection, e.artist) ? e.collection : '');
+    if (mode === 'folder') return [e.artist && norm(e.artist) !== lead ? e.artist : '', album].filter(Boolean).join(' · ');
+    const first = e.artist || e.collection;
+    const second = album || (e.artist ? e.collection : '');
+    return norm(first) === norm(second) || !second ? first : `${first} · ${second}`;
   }
 
+  /** Исполнитель, который и так ясен из папки: он в её названии или у большинства песен (одна-две песни — ещё не большинство). */
+  function leadArtist(name, items) {
+    const n = new Map();
+    for (const e of items) if (e.artist) n.set(norm(e.artist), (n.get(norm(e.artist)) || 0) + 1);
+    const [top, count] = [...n].sort((a, b) => b[1] - a[1])[0] || ['', 0];
+    return top && ((items.length > 3 && count > items.length / 2) || norm(name).includes(top)) ? top : '';
+  }
+
+  const isFav = (e) => e.keys.some((k) => favs.has(k));
   const entryOf = (rel) => (rel ? entries.find((x) => x.rels.includes(rel)) : null);
   function setFav(e, on) {
-    if (on === favs.has(e.key)) return;
+    if (on === isFav(e)) return;
     if (on) favs.add(e.key);
-    else favs.delete(e.key);
+    else for (const k of e.keys) favs.delete(k);
     store.set('tabs.libFav', [...favs]);
     render();
     if (current && e.rels.includes(current)) onFavChange?.(on);
@@ -336,7 +412,7 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
     return r;
   }
 
-  function row(e, mode, gid) {
+  function row(e, mode, gid, { lead = '', nums = false } = {}) {
     if (isConfirming(e, gid)) return confirmRow(e, gid);
     const r = el('div', 'lb-item');
     r.tabIndex = 0;
@@ -344,39 +420,41 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
     r.dataset.key = e.key;
     r.classList.toggle('is-current', !!current && e.rels.includes(current));
     r.classList.toggle('is-pdf', !e.formats.length);
-    const ic = el('span', 'lb-ic');
-    ic.innerHTML = icon(e.formats.length ? 'tab' : 'file');
+    if (nums) r.append(el('span', 'lb-num', e.track ?? ''));
     const txt = el('span', 'lb-txt');
     const line = el('span', 'lb-line');
-    line.append(el('b', '', e.title));
+    const strings = e.title.match(STRINGS); // «… 8 String»: длинное название обрежется, а число струн останется видно
+    line.append(el('b', '', strings ? e.title.replace(STRINGS, '') : e.title));
+    if (strings) line.append(el('span', 'lb-tag', strings[1] + '-string'));
     if (e.rels.some((rel) => fresh.has(rel))) line.append(el('span', 'lb-new', 'new'));
     txt.append(line);
-    const sub = subtitle(e, mode);
+    const sub = subtitle(e, mode, lead);
     if (sub) txt.append(el('small', '', sub));
-    const fmts = el('span', 'lb-fmts');
-    for (const f of e.formats) {
-      const b = el('button', 'lb-badge', LABEL[f]);
-      b.title = `Open ${LABEL[f]}`;
-      b.tabIndex = -1;
-      b.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        openEntry(e, f);
-      });
-      fmts.append(b);
+    r.append(txt);
+    const on = isFav(e);
+    if (!e.formats.length) r.append(el('span', 'lb-mark', 'PDF'));
+    else if (on && gid !== FAV_KEY) {
+      const mark = el('span', 'lb-mark is-fav');
+      mark.innerHTML = icon('star');
+      r.append(mark);
     }
-    if (e.pdf) {
-      const b = el('button', 'lb-badge pdf', 'PDF');
-      b.title = 'Open the PDF in a viewer';
-      b.tabIndex = -1;
-      b.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        openEntry(e, 'pdf');
-      });
-      fmts.append(b);
-    }
-    r.append(ic, txt, fmts);
+
+    // форматы, звёздочка и корзина — поверх конца строки и только при наведении: место у названия они не занимают
+    const side = el('span', 'lb-side');
     if (e.formats.length) {
-      const on = favs.has(e.key);
+      const main = e.formats.find((f) => e.files[f] === current) || e.formats[0]; // его открывает сама строка
+      for (const f of [...e.formats.filter((f) => f !== main), ...(e.pdf ? ['pdf'] : [])]) {
+        const b = el('button', 'lb-badge' + (f === 'pdf' ? ' pdf' : ''), LABEL[f]);
+        b.title = f === 'pdf' ? 'Open the PDF in a viewer' : `Open the ${LABEL[f]} file instead of ${LABEL[main]}`;
+        b.tabIndex = -1;
+        b.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          openEntry(e, f, gid);
+        });
+        side.append(b);
+      }
+    }
+    if (e.formats.length) {
       const star = el('button', 'lb-act lb-fav' + (on ? ' is-on' : ''));
       star.innerHTML = icon('star');
       star.title = on ? 'Remove from Favorites' : 'Add to Favorites';
@@ -387,7 +465,7 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
         ev.stopPropagation();
         setFav(e, !on);
       });
-      r.append(star);
+      side.append(star);
     }
     if (native) {
       const del = el('button', 'lb-act lb-del');
@@ -399,15 +477,16 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
         ev.stopPropagation();
         askDelete(e, gid);
       });
-      r.append(del);
+      side.append(del);
     }
+    r.append(side);
     r.title = e.formats.length ? [e.title, e.artist].filter(Boolean).join(' — ') + '\n' + e.rels[0] : 'The PDF opens in a viewer';
-    r.addEventListener('click', () => openEntry(e));
+    r.addEventListener('click', () => openEntry(e, null, gid));
     r.addEventListener('keydown', (ev) => {
       if (ev.target !== r) return;
       if (ev.key === 'Enter' || ev.key === ' ') {
         ev.preventDefault();
-        openEntry(e);
+        openEntry(e, null, gid);
       } else if (ev.key === 'Delete' && native) {
         ev.preventDefault();
         askDelete(e, gid);
@@ -421,12 +500,11 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
     const r = el('div', 'lb-item is-outside');
     r.tabIndex = 0;
     r.setAttribute('role', 'button');
-    const ic = el('span', 'lb-ic');
-    ic.innerHTML = icon('tab');
     const txt = el('span', 'lb-txt');
     const line = el('span', 'lb-line');
     line.append(el('b', '', o.name.replace(/\.(gpx?|gp\d|musicxml|mxl|xml)$/i, '')));
     txt.append(line, el('small', '', (native ? 'Not in the library · ' : 'Opened ') + shortDate(o.opened)));
+    const side = el('span', 'lb-side');
     const x = el('button', 'lb-act');
     x.innerHTML = icon('close');
     x.title = 'Remove from Recent';
@@ -439,7 +517,8 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
       onForgetOutside?.(o.name);
       render();
     });
-    r.append(ic, txt, x);
+    side.append(x);
+    r.append(txt, side);
     r.title = o.name;
     r.addEventListener('click', () => onOpenOutside?.(o.name));
     r.addEventListener('keydown', (ev) => {
@@ -473,7 +552,7 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
     };
 
     if (!searching) {
-      const fav = visible.filter((e) => favs.has(e.key)).sort((a, b) => cmp(a.title, b.title) || cmp(a.group, b.group));
+      const fav = visible.filter(isFav).sort((a, b) => cmp(a.title, b.title) || cmp(a.group, b.group));
       add(FAV_KEY, 'Favorites', fav, { fav: true });
     }
     if (!searching && sort !== 'opened') {
@@ -490,7 +569,7 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
       }
       // папка Songsterr — первой: туда ложатся новые песни
       const names = [...by.keys()].sort((a, b) => isSongsterr(b) - isSongsterr(a));
-      for (const n of names) add(n, n, by.get(n));
+      for (const n of names) add('dir:' + n, n, by.get(n), { tree: true });
     } else if (sort === 'title') {
       const by = new Map();
       for (const e of [...visible].sort((a, b) => cmp(a.title, b.title) || cmp(a.group, b.group))) {
@@ -510,8 +589,7 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
         g.items.push(e);
       }
       for (const g of [...by.values()].sort((a, b) => cmp(a.name, b.name))) {
-        g.items.sort((a, b) => cmp(a.album, b.album) || (a.track ?? 1e9) - (b.track ?? 1e9) || cmp(a.title, b.title));
-        add('artist:' + norm(g.name), g.name, g.items);
+        add('artist:' + norm(g.name), g.name, g.items, { tree: true });
       }
     } else if (sort === 'added') {
       const list = [...visible].sort((a, b) => b.mtime - a.mtime || cmp(a.title, b.title));
@@ -524,32 +602,78 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
       const rest = visible.filter((e) => !openedAt(e)).sort((a, b) => cmp(a.title, b.title));
       add('opened:never', 'Not opened yet', rest);
     }
+    // единственную папку сворачивать незачем: она открыта, пока её не закроют
+    const trees = groups.filter((g) => g.tree);
+    for (const g of trees) g.folds = trees.length > 1;
     return groups;
   }
 
+  const holdsCurrent = (items) => !!current && items.some((e) => e.rels?.includes(current));
+
+  function toggle(set, key, id, ev) {
+    if (!set.delete(id)) set.add(id);
+    store.set(key, [...set]);
+    render();
+    const head = ref.list.querySelector(`[data-nav="${CSS.escape(id)}"]`);
+    // с клавиатуры фокус остаётся на заголовке; после мыши пробел снова запускает таб
+    if (!ev.detail) head?.focus({ preventScroll: true });
+    if (head?.getAttribute('aria-expanded') !== 'true') return;
+    // раскрыли у нижнего края — подвинуть список так, чтобы содержимое было видно, а заголовок остался на экране
+    const view = ref.list.getBoundingClientRect();
+    const box = head.closest('.lb-album, .lb-group').getBoundingClientRect();
+    const above = head.matches('.lb-album-btn') ? head.closest('.lb-group').querySelector('.lb-group-head').offsetHeight : 0;
+    const by = Math.min(box.bottom - view.bottom, box.top - view.top - above);
+    if (by > 0) ref.list.scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
+  function albumSection(a, mode, gid) {
+    const open = unfolded.has(a.id);
+    const box = el('div', 'lb-album' + (open ? '' : ' is-closed'));
+    const tog = el('button', 'lb-album-btn');
+    tog.dataset.nav = a.id;
+    tog.title = a.name;
+    tog.setAttribute('aria-expanded', open);
+    tog.classList.toggle('has-current', !open && holdsCurrent(a.items));
+    tog.innerHTML = icon('chevron', 'lb-chev');
+    tog.append(el('b', '', a.name), el('span', 'lb-group-count', String(a.items.length)));
+    tog.addEventListener('click', (ev) => toggle(unfolded, 'tabs.libOpen', a.id, ev));
+    box.append(tog);
+    if (open) {
+      const nums = a.items.some((e) => e.track != null);
+      const lead = leadArtist(a.name, a.items);
+      for (const e of a.items) box.append(row(e, a.weak ? 'folder' : mode, gid, { nums, lead }));
+    }
+    return box;
+  }
+
   function section(g, searching) {
-    const open = searching || !closed.has(g.id);
+    const open = searching || (g.folds ? unfolded.has(g.id) : !closed.has(g.id));
     const pinned = g.recent || g.fav; // «Избранное» и «Недавние» сверху: песни из них есть и в своих папках
     const sec = el('section', 'lb-group' + (open ? '' : ' is-closed') + (pinned ? ' is-pinned' : '') + (g.recent ? ' is-recent' : '') + (g.fav ? ' is-fav' : ''));
     sec.dataset.gid = g.id;
     const head = el('div', 'lb-group-head');
     const tog = el('button', 'lb-group-btn');
+    tog.dataset.nav = g.id;
+    tog.title = g.name;
     tog.setAttribute('aria-expanded', open);
+    tog.classList.toggle('has-current', !open && !pinned && holdsCurrent(g.items));
     tog.innerHTML = icon(g.recent ? 'recent' : g.fav ? 'star' : 'chevron', 'lb-chev');
-    tog.append(el('b', '', g.name), el('span', 'lb-group-count', String(g.items.length)));
-    tog.addEventListener('click', () => {
+    tog.append(el('b', '', g.name));
+    if (!g.recent) tog.append(el('span', 'lb-group-count', String(g.items.length)));
+    tog.addEventListener('click', (ev) => {
       if (searching) return;
-      if (closed.has(g.id)) closed.delete(g.id);
-      else closed.add(g.id);
-      store.set('tabs.libClosed', [...closed]);
-      render();
+      if (g.folds) toggle(unfolded, 'tabs.libOpen', g.id, ev);
+      else toggle(closed, 'tabs.libClosed', g.id, ev);
     });
     head.append(tog);
     sec.append(head);
     if (open) {
       const box = el('div', 'lb-items');
-      const mode = pinned || sort === 'opened' ? 'flat' : sort === 'folder' ? 'folder' : sort === 'artist' ? 'artist' : 'flat';
-      for (const it of g.items) box.append(it.outside ? outsideRow(it.outside) : row(it, mode, g.id));
+      const mode = g.tree ? sort : 'flat';
+      const { albums, loose } = g.tree && !searching ? branch(g.items, TREE[sort].album) : { albums: [], loose: g.items };
+      const lead = g.tree ? leadArtist(g.name, g.items) : '';
+      for (const a of albums) box.append(albumSection(a, 'album', g.id));
+      for (const it of loose) box.append(it.outside ? outsideRow(it.outside) : row(it, mode, g.id, { lead }));
       sec.append(box);
     }
     return sec;
@@ -593,9 +717,11 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
     const visible = entries.filter((e) => (e.formats.length || showPdf) && tokens.every((t) => e.hay.includes(t)));
     const songs = entries.filter((e) => e.formats.length).length;
     const total = showPdf ? entries.length : songs;
-    ref.count.textContent = searching ? `${visible.length} of ${total}` : String(total);
+    ref.count.textContent = String(searching ? visible.length : total);
+    ref.count.title = searching ? `Found ${visible.length} of ${total}` : '';
 
     const groups = groupsFor(visible, tokens);
+    ref.fold.hidden = searching || !groups.some((g) => g.folds && unfolded.has(g.id));
     if (!groups.some(g => g.items.length)) {
       for (const g of groups) list.append(section(g, searching));
       list.append(el('p', 'lb-note', searching ? 'Nothing found.' : 'No Guitar Pro files in this folder.'));
@@ -603,11 +729,11 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
     }
     for (const g of groups) list.append(section(g, searching));
     list.scrollTop = scroll;
-    if (revealRel) {
-      const e = entries.find((x) => x.rels.includes(revealRel));
+    const e = entryOf(revealRel);
+    if (e) {
       revealRel = null;
-      const sel = e && `.lb-item[data-key="${CSS.escape(e.key)}"]`;
-      const r = sel && (list.querySelector(`.lb-group:not(.is-pinned) ${sel}`) || list.querySelector(sel));
+      const sel = `.lb-item[data-key="${CSS.escape(e.key)}"]`;
+      const r = (list.querySelector(`.lb-group:not(.is-pinned) ${sel}`) || list.querySelector(sel));
       r?.scrollIntoView({ block: 'nearest' });
     }
   }
@@ -662,11 +788,19 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
     if (!ref.sortMenu.hidden && !ref.sortMenu.contains(e.target) && !ref.sortBtn.contains(e.target)) sortMenu(false);
   });
 
+  ref.fold.addEventListener('click', () => {
+    unfolded.clear();
+    store.set('tabs.libOpen', []);
+    resetScroll = true;
+    render();
+  });
+
   // ---------- поиск, фильтр, папка ----------
   let timer = null;
   ref.q.addEventListener('input', () => {
     clearTimeout(timer);
     resetScroll = true;
+    if (!ref.q.value.trim()) revealRel = current; // поиск очистили — к открытой песне
     timer = setTimeout(render, 90);
   });
   ref.q.addEventListener('keydown', (e) => {
@@ -676,24 +810,31 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
       if (!ref.q.value) return ref.q.blur();
       ref.q.value = '';
       resetScroll = true;
+      revealRel = current;
       render();
       return;
     }
     e.preventDefault();
     if (e.repeat) return;
     render();
-    const first = ref.list.querySelector('.lb-group:not(.is-pinned):not(.is-closed) .lb-item')
-      || ref.list.querySelector('.lb-group:not(.is-closed) .lb-item');
-    if (e.key === 'ArrowDown') first?.focus();
-    else first?.click(); // Enter — открыть первое найденное
+    if (e.key === 'ArrowDown') ref.list.querySelector(NAV)?.focus();
+    else if (ref.q.value.trim()) ref.list.querySelector('.lb-item')?.click(); // Enter — открыть первое найденное
   });
-  ref.list.addEventListener('keydown', e=>{
-    if (!e.target.matches('.lb-item') || !['ArrowUp','ArrowDown'].includes(e.key)) return;
-    const items = [...ref.list.querySelectorAll('.lb-group:not(.is-closed) .lb-item')];
-    const index = items.indexOf(e.target);
-    if (index<0) return;
+  // стрелки ходят по видимым строкам и заголовкам; вправо — раскрыть, влево — свернуть или подняться к заголовку
+  const NAV = '.lb-item[tabindex], .lb-group-btn, .lb-album-btn';
+  ref.list.addEventListener('keydown', (e) => {
+    if (!e.target.matches(NAV) || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     e.preventDefault();
-    (index===0 && e.key==='ArrowUp' ? ref.q : items[index+(e.key==='ArrowUp'?-1:1)])?.focus();
+    e.stopPropagation();
+    const items = [...ref.list.querySelectorAll(NAV)];
+    const i = items.indexOf(e.target);
+    if (e.key === 'ArrowUp') return (i ? items[i - 1] : ref.q).focus();
+    if (e.key === 'ArrowDown') return items[i + 1]?.focus();
+    const open = e.target.getAttribute('aria-expanded');
+    if (open === (e.key === 'ArrowRight' ? 'false' : 'true')) return e.target.click();
+    if (e.key === 'ArrowRight') return open && items[i + 1]?.focus();
+    const album = e.target.closest('.lb-album')?.querySelector('.lb-album-btn');
+    (album && album !== e.target ? album : e.target.closest('.lb-group')?.querySelector('.lb-group-btn'))?.focus();
   });
   ref.pdfOnly.addEventListener('click', () => {
     resetScroll = true;
@@ -719,6 +860,7 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
       recycle = m.recycle !== false;
       if (confirming && !entries.some((e) => e.key === confirming.key)) confirming = null;
       splitRecent();
+      if (fresh.has(revealRel) && entryOf(revealRel)) unfoldTo(entryOf(revealRel)); // скачанная песня появилась в списке
       render();
     });
   }
@@ -748,23 +890,21 @@ export function createTabLibrary(host, { engine, store, onOpen, onOpenOutside, o
     markNew(rel) {
       fresh.add(rel);
       revealRel = rel;
-      if (sort === 'folder') {
-        const e = entries.find((x) => x.rels.includes(rel));
-        if (e && closed.delete(e.collection)) store.set('tabs.libClosed', [...closed]);
-      }
+      const e = entryOf(rel);
+      if (e) unfoldTo(e);
       render();
     },
     /** В избранном ли песня (rel — любой её файл); null — файла нет в библиотеке. */
     isFav(rel) {
       const e = entryOf(rel);
-      return e ? favs.has(e.key) : null;
+      return e ? isFav(e) : null;
     },
     /** Звёздочка у песни; ответ — новое состояние или null, если файла нет в библиотеке. */
     toggleFav(rel) {
       const e = entryOf(rel);
       if (!e) return null;
-      setFav(e, !favs.has(e.key));
-      return favs.has(e.key);
+      setFav(e, !isFav(e));
+      return isFav(e);
     },
     focusSearch: () => ref.q.focus(),
   };
